@@ -1,5 +1,5 @@
 #include <ros/ros.h>
-#include <co_navi_pkg/vision_imu_fusion_hp.hpp>
+#include <co_navi_pkg/vision_imu_fusion.hpp>
 
 int main(int argc, char **argv)
 {

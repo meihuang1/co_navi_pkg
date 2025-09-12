@@ -37,6 +37,8 @@
         <param name="sensing_horizon"  value="5.0" />
         <param name="sensing_rate"     value="30.0"/>
         <param name="estimation_rate"  value="30.0"/>
+        <param name="topdown_height"   value="15.0" />
+        <param name="num_points"       value="70.0"/>
 
         <param name="map/x_size"     value="$(arg map_size_x_)"/>
         <param name="map/y_size"     value="$(arg map_size_y_)"/>

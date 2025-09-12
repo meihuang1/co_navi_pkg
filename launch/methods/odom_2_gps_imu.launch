@@ -6,6 +6,7 @@
   <arg name="init_x"/>
   <arg name="init_y"/>
   <arg name="init_z"/>
+  <arg name="mode"/>
   
   <!-- odom to gps imu launch -->
   <node pkg="co_navi_pkg" type="imu_gps_publisher.py" name="odom_to_gps_imu$(arg drone_id)">
@@ -17,9 +18,10 @@
     <param name="init_x" value="$(arg init_x)"/>
     <param name="init_y" value="$(arg init_y)"/>
     <param name="init_z" value="$(arg init_z)"/>
+    <param name="mode" value="$(arg mode)"/>
   </node>
 
-  <node pkg="co_navi_pkg" type="imu_gps_publisher_hp.py" name="odom_to_gps_imu_hp_$(arg drone_id)">
+  <!-- <node pkg="co_navi_pkg" type="imu_gps_publisher_hp.py" name="odom_to_gps_imu_hp_$(arg drone_id)">
     <param name="drone_id" value="$(arg drone_id)"/>
     <param name="origin_lat" value="$(arg origin_lat)"/>
     <param name="origin_lon" value="$(arg origin_lon)"/>
@@ -28,6 +30,7 @@
     <param name="init_x" value="$(arg init_x)"/>
     <param name="init_y" value="$(arg init_y)"/>
     <param name="init_z" value="$(arg init_z)"/>
-  </node>
+    <param name="mode" value="$(arg mode)"/>
+  </node> -->
 
 </launch>

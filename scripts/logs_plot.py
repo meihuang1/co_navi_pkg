@@ -94,36 +94,99 @@ def plot_and_save(file_path):
     times_gt, pos_gt, vel_gt, times_fused, pos_fused, vel_fused, times_err, pos_err, vel_err = load_csv(file_path)
 
     # 计算统计数据
-    # compute_stats(pos_err, "Position error norm")
-    # compute_stats(vel_err, "Velocity error norm")
     compute_stats_table(pos_err, vel_err)
-    fig, axs = plt.subplots(2,2, figsize=(12,8))
+    fig, axs = plt.subplots(4, 2, figsize=(15, 16))
 
-    # subplot (0,0) 位置对比
-    axs[0,0].plot(times_gt, vector_norm_list(pos_gt), label="GT pos")
-    axs[0,0].plot(times_fused, vector_norm_list(pos_fused), label="Fused pos")
-    axs[0,0].set_ylabel("Position [m]")
+    # 提取x, y, z分量
+    def extract_component(data_list, index):
+        return [item[index] for item in data_list] if data_list else []
+
+    pos_gt_x = extract_component(pos_gt, 0)
+    pos_gt_y = extract_component(pos_gt, 1)
+    pos_gt_z = extract_component(pos_gt, 2)
+    pos_fused_x = extract_component(pos_fused, 0)
+    pos_fused_y = extract_component(pos_fused, 1)
+    pos_fused_z = extract_component(pos_fused, 2)
+
+    vel_gt_x = extract_component(vel_gt, 0)
+    vel_gt_y = extract_component(vel_gt, 1)
+    vel_gt_z = extract_component(vel_gt, 2)
+    vel_fused_x = extract_component(vel_fused, 0)
+    vel_fused_y = extract_component(vel_fused, 1)
+    vel_fused_z = extract_component(vel_fused, 2)
+
+    # 计算各维度的误差
+    def compute_component_error(gt_times, gt_data, fused_times, fused_data):
+        errors = []
+        error_times = []
+        for i, t in enumerate(gt_times):
+            # 找到最接近的fused时间点
+            if fused_times:
+                closest_idx = min(range(len(fused_times)), key=lambda i: abs(fused_times[i] - t))
+                error = abs(gt_data[i] - fused_data[closest_idx])
+                errors.append(error)
+                error_times.append(t)
+        return error_times, errors
+
+    pos_err_x_times, pos_err_x = compute_component_error(times_gt, pos_gt_x, times_fused, pos_fused_x)
+    pos_err_y_times, pos_err_y = compute_component_error(times_gt, pos_gt_y, times_fused, pos_fused_y)
+    pos_err_z_times, pos_err_z = compute_component_error(times_gt, pos_gt_z, times_fused, pos_fused_z)
+
+    vel_err_x_times, vel_err_x = compute_component_error(times_gt, vel_gt_x, times_fused, vel_fused_x)
+    vel_err_y_times, vel_err_y = compute_component_error(times_gt, vel_gt_y, times_fused, vel_fused_y)
+    vel_err_z_times, vel_err_z = compute_component_error(times_gt, vel_gt_z, times_fused, vel_fused_z)
+
+    # X轴对比 (0,0) 和 (0,1)
+    axs[0,0].plot(times_gt, pos_gt_x, label="GT pos x", color="blue")
+    axs[0,0].plot(times_fused, pos_fused_x, label="Fused pos x", color="red")
+    axs[0,0].set_ylabel("Position X [m]")
     axs[0,0].legend()
-    axs[0,0].set_title("Position comparison")
+    axs[0,0].set_title("Position X comparison")
 
-    # subplot (0,1) 速度对比
-    axs[0,1].plot(times_gt, vector_norm_list(vel_gt), label="GT vel")
-    axs[0,1].plot(times_fused, vector_norm_list(vel_fused), label="Fused vel")
-    axs[0,1].set_ylabel("Velocity [m/s]")
+    axs[0,1].plot(times_gt, vel_gt_x, label="GT vel x", color="blue")
+    axs[0,1].plot(times_fused, vel_fused_x, label="Fused vel x", color="red")
+    axs[0,1].set_ylabel("Velocity X [m/s]")
     axs[0,1].legend()
-    axs[0,1].set_title("Velocity comparison")
+    axs[0,1].set_title("Velocity X comparison")
 
-    # subplot (1,0) 位置误差
-    axs[1,0].plot(times_err, pos_err, label="Position error norm", color="b")
-    axs[1,0].set_ylabel("Position error [m]")
+    # Y轴对比 (1,0) 和 (1,1)
+    axs[1,0].plot(times_gt, pos_gt_y, label="GT pos y", color="blue")
+    axs[1,0].plot(times_fused, pos_fused_y, label="Fused pos y", color="red")
+    axs[1,0].set_ylabel("Position Y [m]")
     axs[1,0].legend()
-    axs[1,0].set_xlabel("Time [s]")
+    axs[1,0].set_title("Position Y comparison")
 
-    # subplot (1,1) 速度误差
-    axs[1,1].plot(times_err, vel_err, label="Velocity error norm", color="r")
-    axs[1,1].set_ylabel("Velocity error [m/s]")
+    axs[1,1].plot(times_gt, vel_gt_y, label="GT vel y", color="blue")
+    axs[1,1].plot(times_fused, vel_fused_y, label="Fused vel y", color="red")
+    axs[1,1].set_ylabel("Velocity Y [m/s]")
     axs[1,1].legend()
-    axs[1,1].set_xlabel("Time [s]")
+    axs[1,1].set_title("Velocity Y comparison")
+
+    # Z轴对比 (2,0) 和 (2,1)
+    axs[2,0].plot(times_gt, pos_gt_z, label="GT pos z", color="blue")
+    axs[2,0].plot(times_fused, pos_fused_z, label="Fused pos z", color="red")
+    axs[2,0].set_ylabel("Position Z [m]")
+    axs[2,0].legend()
+    axs[2,0].set_title("Position Z comparison")
+
+    axs[2,1].plot(times_gt, vel_gt_z, label="GT vel z", color="blue")
+    axs[2,1].plot(times_fused, vel_fused_z, label="Fused vel z", color="red")
+    axs[2,1].set_ylabel("Velocity Z [m/s]")
+    axs[2,1].legend()
+    axs[2,1].set_title("Velocity Z comparison")
+
+    # 误差曲线 (3,0) 和 (3,1)
+    axs[3,0].plot(times_err, pos_err, label="Position error norm", color="b")
+    axs[3,0].set_ylabel("Position error [m]")
+    axs[3,0].legend()
+    axs[3,0].set_xlabel("Time [s]")
+    axs[3,0].set_title("Position Error")
+
+    axs[3,1].plot(times_err, vel_err, label="Velocity error norm", color="r")
+    axs[3,1].set_ylabel("Velocity error [m/s]")
+    axs[3,1].legend()
+    axs[3,1].set_xlabel("Time [s]")
+    axs[3,1].set_title("Velocity Error")
 
     plt.suptitle(base_name, fontsize=14)
     plt.tight_layout(rect=[0, 0, 1, 0.95])

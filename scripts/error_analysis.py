@@ -27,40 +27,29 @@ class ErrorAnalyzer:
         # ---------------- 订阅话题 ----------------
         # ground truth
         self.truth_sub = rospy.Subscriber(
-            f'{drone_prefix}_visual_slam/odom', Odometry, self.truth_callback
+            f'{drone_prefix}_visual_slam/odom_n', Odometry, self.truth_callback
         )
 
         # 三种融合算法 Odom
-        self.ig_global_sub = rospy.Subscriber(
-            f'{drone_prefix}/odom_fused_IG_global', Odometry, self.ig_global_callback
-        )
-        # self.iv_hp_sub = rospy.Subscriber(
-        #     f'{drone_prefix}/odom_fused_IV_hp', Odometry, self.iv_hp_callback
-        # )
-        self.iv_sub = rospy.Subscriber(
-            f'{drone_prefix}/odom_fused_IV', Odometry, self.iv_callback
-        )   
-        
-        # cooperative pose (仅 drone_0 用)
-        # if self.drone_id == 0:
-        #     rospy.Subscriber(
-        #         f'{drone_prefix}/odom_fused_cooperative_pose',
-        #         Odometry,
-        #         self.cooperative_pose_callback
-        #     )
-        #     self.co_loc_error_pub = rospy.Publisher(
-        #         f'{drone_prefix}/co_loc_error',
-        #         Float64MultiArray,
-        #         queue_size=10
-        #     )
+        if self.mode != 'low':
+            self.ig_global_sub = rospy.Subscriber(
+                f'{drone_prefix}/odom_fused_IG_global', Odometry, self.ig_global_callback
+            )
+            self.iv_hp_sub = rospy.Subscriber(
+                f'{drone_prefix}/odom_fused_IV_hp', Odometry, self.iv_hp_callback
+            )
+            self.iv_sub = rospy.Subscriber(
+                f'{drone_prefix}/odom_fused_IV', Odometry, self.iv_callback
+            )   
 
         # ---------------- 发布话题 ----------------
         self.ig_global_error_pub = rospy.Publisher(
             f'{drone_prefix}/error_ig_global', Float64MultiArray, queue_size=10
         )
-        # self.iv_hp_error_pub = rospy.Publisher(
-        #     f'{drone_prefix}/error_iv_hp', Float64MultiArray, queue_size=10
-        # )
+        self.iv_hp_error_pub = rospy.Publisher(
+            f'{drone_prefix}/error_iv_hp', Float64MultiArray, queue_size=10
+        )
+        
         self.iv_error_pub = rospy.Publisher(
             f'{drone_prefix}/error_iv', Float64MultiArray, queue_size=10
         )
@@ -118,6 +107,8 @@ class ErrorAnalyzer:
         self.truth_data.append((pos, vel))
 
     def ig_global_callback(self, msg: Odometry):
+        if self.mode == 'low':
+            return  # 低速模式下不处理
         est_pos = np.array([
             msg.pose.pose.position.x,
             msg.pose.pose.position.y,
@@ -132,6 +123,8 @@ class ErrorAnalyzer:
         self.compute_and_publish_error(est_pos, est_vel, self.ig_global_error_pub)
         
     def iv_callback(self, msg: Odometry):
+        if self.mode == 'low':
+            return  # 低速模式下不处理
         est_pos = np.array([
             msg.pose.pose.position.x,
             msg.pose.pose.position.y,
@@ -144,18 +137,20 @@ class ErrorAnalyzer:
         ])
         self.compute_and_publish_error(est_pos, est_vel, self.iv_error_pub)
     
-    # def iv_hp_callback(self, msg: Odometry):
-    #     est_pos = np.array([
-    #         msg.pose.pose.position.x,
-    #         msg.pose.pose.position.y,
-    #         msg.pose.pose.position.z
-    #     ])
-    #     est_vel = np.array([
-    #         msg.twist.twist.linear.x,
-    #         msg.twist.twist.linear.y,
-    #         msg.twist.twist.linear.z
-    #     ])
-    #     self.compute_and_publish_error(est_pos, est_vel, self.iv_hp_error_pub)
+    def iv_hp_callback(self, msg: Odometry):
+        if self.mode == 'low':
+            return  # 低速模式下不处理
+        est_pos = np.array([
+            msg.pose.pose.position.x,
+            msg.pose.pose.position.y,
+            msg.pose.pose.position.z
+        ])
+        est_vel = np.array([
+            msg.twist.twist.linear.x,
+            msg.twist.twist.linear.y,
+            msg.twist.twist.linear.z
+        ])
+        self.compute_and_publish_error(est_pos, est_vel, self.iv_hp_error_pub)
 
 
     # def cooperative_pose_callback(self, msg: Odometry):

@@ -1,0 +1,10 @@
+# 添加可执行文件
+add_executable(imu_integrator2_cpp src/scripts/imu_integrator2_cpp.cpp)
+
+# 链接库
+target_link_libraries(imu_integrator2_cpp
+  ${catkin_LIBRARIES}
+)
+
+# 添加依赖
+add_dependencies(imu_integrator2_cpp ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})

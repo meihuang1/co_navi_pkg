@@ -7,6 +7,9 @@
     <arg name="init_x"/>
     <arg name="init_y"/>
     <arg name="init_z"/>
+    <arg name="skip_icp"/>
+    <arg name="using_high_precision"/>
+
     <arg name="run_mode"/>
     <node pkg="co_navi_pkg" name="IMU_Vision_fusion_$(arg drone_id)" type="IMU_Vision_fusion">
         
@@ -19,5 +22,8 @@
         <param name="init_y" value="$(arg init_y)" />
         <param name="init_z" value="$(arg init_z)" />
         <param name="run_mode" value="$(arg run_mode)" />
+
+        <param name="skip_icp" value="$(arg skip_icp)" />
+        <param name="using_high_precision" value="$(arg using_high_precision)" />
     </node>
 </launch>  

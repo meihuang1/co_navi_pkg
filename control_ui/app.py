@@ -65,7 +65,7 @@ def current_speed():
             speed = 0.0
     else:
         speed = 0.0
-    return jsonify({"speed": round(speed, 2)})
+    return jsonify({"speed": round(speed, 3)})
 
 @app.route("/")
 def index():

@@ -95,7 +95,7 @@ function refreshSpeed() {
   fetch("/current_speed")
     .then(r => r.json())
     .then(data => {
-      document.getElementById("current_speed").innerText = data.speed.toFixed(2);
+      document.getElementById("current_speed").innerText = data.speed.toFixed(3);
     });
 }
 

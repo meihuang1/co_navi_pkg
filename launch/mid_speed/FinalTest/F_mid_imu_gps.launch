@@ -24,13 +24,13 @@
     <!-- Launch Rviz node -->
  <include file="$(find co_navi_pkg)/launch/mid_speed/run_files/rviz.launch"/>
     
-    <include file="$(find co_navi_pkg)/launch/high_speed/map_drones_generator.launch">
+    <include file="$(find co_navi_pkg)/launch/mid_speed/map_drones_generator.launch">
         <arg name="map_size_x" value="$(arg map_size_x)"/>
         <arg name="map_size_y" value="$(arg map_size_y)"/>
         <arg name="map_size_z" value="$(arg map_size_z)"/>
     </include>
 
-    <include file="$(find co_navi_pkg)/launch/high_speed/run_files/run_in_sim.launch">
+    <include file="$(find co_navi_pkg)/launch/mid_speed/run_files/run_in_sim.launch">
         <arg name="drone_id"    value="$(arg drone_id)"/>
         <arg name="init_x"      value="$(arg init_x)"/>
         <arg name="init_y"      value="$(arg init_y)"/>
@@ -65,6 +65,7 @@
         <arg name="origin_lat"  value="$(arg origin_lat)"/>
         <arg name="origin_lon"  value="$(arg origin_lon)"/>
         <arg name="origin_alt"  value="$(arg origin_alt)"/>
+        <arg name="mode" value="$(arg run_mode)"/>
       </include>
 
       <include file="$(find co_navi_pkg)/launch/methods/Fusions/fusion_IG.launch">
@@ -82,10 +83,7 @@
         <param name="drone_id" value="$(arg drone_id)"/>
         <param name="mode" value="high"/>
     </node>
-      <!-- <node pkg = "co_navi_pkg" type="logs_save.py" name="log_save" >
-        <param name="run_mode"    value="$(arg run_mode)"/>
-        <param name="fusion_mode" value="imu_gps"/>
-      </node> -->
+
       <include file="$(find co_navi_pkg)/launch/methods/logs_error_analysis.launch">
           <arg name="run_mode"    value="$(arg run_mode)"/>
           <arg name="fusion_mode" value="imu_gps"/>

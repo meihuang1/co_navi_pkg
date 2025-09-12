@@ -46,7 +46,7 @@ class TopicLogger:
             rospy.Subscriber(fused_topic, Odometry, self.fused_odom_callback)
 
         # ground truth
-        rospy.Subscriber("/drone_0_visual_slam/odom", Odometry, self.odom_callback)
+        rospy.Subscriber("/drone_0_visual_slam/odom_n", Odometry, self.odom_callback)
 
         rospy.loginfo(
             "TopicLogger initialized, logging to %s (mode=%s, fusion=%s)",

@@ -17,18 +17,14 @@ last_t = None
 
 # IMU 噪声参数
 ang_acc_noise_std = 0.001
-lin_acc_noise_std = 0.2
-# lin_acc_noise_std = 0.0
-ori_noise_std = 0.001
 
-# 噪声缓存，用于生成零均值积分噪声
+ori_noise_std = 0.001
+# 噪声缓存，用于生成零均值积分噪声 
 noise_buffer_size = 100
-lin_acc_noise_buffer = []
-ang_acc_noise_buffer = []
 
 # GPS 噪声
 GPS_NOISE_STD = 0.05
-GPS_VEL_STD = 0.01
+GPS_VEL_STD = 0.1
 gps_var = GPS_NOISE_STD**2
 
 def generate_zero_mean_integral_noise(length, amplitude):
@@ -70,12 +66,22 @@ class PublisherImuGps:
         self.lon0 = rospy.get_param('~origin_lon', 120.0)
         self.alt0 = rospy.get_param('~origin_alt', 0.0)
         
+        self.mode = rospy.get_param("~mode", "low")
+        
         self.prev_pos = None
         self.prev_vel = np.zeros(3)
         self.prev_quat = None
         self.prev_ang_vel = np.zeros(3)
         self.last_t = None
 
+        if self.mode == "low":
+            self.lin_acc_noise_std = 0.05
+        elif self.mode == "mid":
+            self.lin_acc_noise_std = 0.3
+        elif self.mode == "high":
+            self.lin_acc_noise_std = 0.0
+        else:
+            raise ValueError(f"Invalid mode: {self.mode}")
 
         # pyproj转换器：ENU <-> WGS84
         enu_crs = (
@@ -118,7 +124,7 @@ class PublisherImuGps:
                 lin_acc = (vel - self.prev_vel) / dt
                 lin_acc[2] += GRAVITY_Z
                 # lin_acc_noisy = lin_acc + get_noise_sample(lin_acc_noise_buffer, lin_acc_noise_std, noise_buffer_size)
-                lin_acc_noisy = lin_acc + lin_acc_noise_std * np.sin(np.random.normal(0, lin_acc_noise_std, 3))
+                lin_acc_noisy = lin_acc + self.lin_acc_noise_std * np.sin(np.sin(np.random.normal(0, self.lin_acc_noise_std, 3)))
                 # --- 角加速度 ---
                 ang_vel = quat_to_ang_vel(self.prev_quat, quat, dt)
                 ang_acc = (ang_vel - self.prev_ang_vel) / dt
@@ -156,9 +162,9 @@ class PublisherImuGps:
                 imu_msg.angular_velocity_covariance = [ang_acc_noise_std**2, 0, 0,
                                                     0, ang_acc_noise_std**2, 0,
                                                     0, 0, ang_acc_noise_std**2]
-                imu_msg.linear_acceleration_covariance = [lin_acc_noise_std**2, 0, 0,
-                                                        0, lin_acc_noise_std**2, 0,
-                                                        0, 0, lin_acc_noise_std**2]
+                imu_msg.linear_acceleration_covariance = [self.lin_acc_noise_std**2, 0, 0,
+                                                        0, self.lin_acc_noise_std**2, 0,
+                                                        0, 0, self.lin_acc_noise_std**2]
 
 
 

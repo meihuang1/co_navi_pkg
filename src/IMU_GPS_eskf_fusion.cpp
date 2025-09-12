@@ -71,7 +71,8 @@ public:
         repub_odom_topic_ = "/" + ns + "/odom_fused_IG";
         repub_g_odom_topic_ = "/" + ns + "/odom_fused_IG_global";
         repub_gpos_topic_ = "/" + ns + "/pose_fused_IG";
-
+        low_err_topic = "/" + ns + "/error_ig_global";
+        odom_n_topic = "/" + ns + "_visual_slam/odom_n";
         double sigma_g, sigma_a, sigma_p, sigma_m, sigma_vgps;
         nh_.param("sigma_g", sigma_g, 0.005); // rad/s ^½
         nh_.param("sigma_a", sigma_a, 0.05);  // m/s²
@@ -117,8 +118,10 @@ public:
         sub_mag_ = nh_.subscribe(mag_topic_, 50, &ESKFNode::magCallback, this, ros::TransportHints().tcpNoDelay());
         sub_vgps_ = nh_.subscribe(vgps_topic_, 50, &ESKFNode::vGPSCallback, this, ros::TransportHints().tcpNoDelay());
         sub_odom_vis_ = nh_.subscribe(odom_vis_topic_, 50, &ESKFNode::odomVisCallback, this, ros::TransportHints().tcpNoDelay());
-        
+        odom_n_sub_ = nh_.subscribe(odom_n_topic, 3, &ESKFNode::odom_N_VisCallback, this, ros::TransportHints().tcpNoDelay());
+
         array_pub_ = nh_.advertise<std_msgs::Float64MultiArray>("double_infos", 10);
+        low_err_pub_ = nh_.advertise<std_msgs::Float64MultiArray>(low_err_topic, 50);
         pub_odom_ = nh_.advertise<nav_msgs::Odometry>(repub_odom_topic_, 50);
         pub_global_odom_ = nh_.advertise<nav_msgs::Odometry>(repub_g_odom_topic_, 50);
         pub_global_pose_ = nh_.advertise<geometry_msgs::PoseStamped>(repub_gpos_topic_, 50);
@@ -157,13 +160,14 @@ private:
 
     // --------------------------- ROS members --------------------------------
     ros::NodeHandle nh_;
-    ros::Subscriber sub_imu_, sub_gps_, sub_mag_, sub_vgps_, sub_odom_vis_;
-    ros::Publisher pub_odom_, array_pub_, pub_global_pose_, pub_global_odom_;
+    ros::Subscriber sub_imu_, sub_gps_, sub_mag_, sub_vgps_, sub_odom_vis_, odom_n_sub_;
+    ros::Publisher pub_odom_, array_pub_, pub_global_pose_, pub_global_odom_, low_err_pub_;
     std_msgs::Float64MultiArray msg;
     tf2_ros::TransformBroadcaster tf_pub_;
 
     std::string frame_id_, odom_frame_, imu_topic_, gps_topic_, mag_topic_,
-        vgps_topic_, repub_odom_topic_, repub_gpos_topic_, repub_g_odom_topic_, odom_vis_topic_;
+        vgps_topic_, repub_odom_topic_, repub_gpos_topic_, repub_g_odom_topic_, odom_vis_topic_, 
+        low_err_topic, odom_n_topic;
 
     ros::Time prev_imu_stamp_;
     bool first_imu_;
@@ -238,6 +242,21 @@ private:
 
         predict(ang, acc, q_imu, dt); // 使用积分的姿态更新
         publishOdom(msg->header.stamp);
+    }
+
+    // Called from odom_n 
+    Eigen::Vector3d noisyPos_, noisyVel_;
+    void odom_N_VisCallback(const nav_msgs::Odometry::ConstPtr &msg)
+    {
+        Eigen::Vector3d pos(msg->pose.pose.position.x,
+                            msg->pose.pose.position.y,
+                            msg->pose.pose.position.z);
+        Eigen::Vector3d vel(msg->twist.twist.linear.x,
+                            msg->twist.twist.linear.y,
+                            msg->twist.twist.linear.z);
+
+        noisyPos_ = pos;
+        noisyVel_ = vel;
     }
 
     void gpsCallback(const sensor_msgs::NavSatFixConstPtr &msg)
@@ -476,7 +495,20 @@ private:
         // odom.twist.twist.linear.z = v_filtered_.z();
         Eigen::Vector3d outVel = v_w_;
         if(mode_ == "low"){
-            outVel = outputProcessing(visVel_, v_w_, mode_, true);
+            outVel = outputProcessing(noisyVel_, v_w_, mode_, true);
+            Eigen::Vector3d global_pos(p_w_.x() + init_x_, p_w_.y() + init_y_, p_w_.z());
+            std_msgs::Float64MultiArray err_msgs;
+            err_msgs.data = {global_pos.x() - noisyPos_.x(), 
+                             global_pos.y() - noisyPos_.y(),
+                             global_pos.z() - noisyPos_.z(), 
+                            (global_pos - noisyPos_).norm(),
+                            outVel.x() - noisyVel_.x(),
+                            outVel.y() - noisyVel_.y(),
+                            outVel.z() - noisyVel_.z(),
+                            (outVel - noisyVel_).norm(),
+                            noisyVel_.norm(), outVel.norm()};
+
+            low_err_pub_.publish(err_msgs);
         }
 
         odom.twist.twist.linear.x = outVel.x();

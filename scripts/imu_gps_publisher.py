@@ -17,18 +17,19 @@ last_t = None
 
 # IMU 噪声参数
 ang_acc_noise_std = 0.001
-lin_acc_noise_std = 0.4
 ori_noise_std = 0.001
 
-# 噪声缓存，用于生成零均值积分噪声
+
+# 噪声缓存，用于生成零均值积分噪声 
 noise_buffer_size = 100
-lin_acc_noise_buffer = []
-ang_acc_noise_buffer = []
 
 # GPS 噪声
 GPS_NOISE_STD = 0.05
-GPS_VEL_STD = 0.01
+GPS_VEL_STD = 0.2
 gps_var = GPS_NOISE_STD**2
+
+OUTPUT_POS_STD = 0.05
+OUTPUT_VEL_STD = 0.02
 
 def generate_zero_mean_integral_noise(length, amplitude):
     """
@@ -69,12 +70,31 @@ class PublisherImuGps:
         self.lon0 = rospy.get_param('~origin_lon', 120.0)
         self.alt0 = rospy.get_param('~origin_alt', 0.0)
         
+        self.mode = rospy.get_param("~mode", "low")
+        
         self.prev_pos = None
         self.prev_vel = np.zeros(3)
         self.prev_quat = None
         self.prev_ang_vel = np.zeros(3)
         self.last_t = None
 
+        if self.mode == "low":
+            self.lin_acc_noise_std = 0.05
+            self.lin_acc_noise_std_hp = 0.005
+            self.lin_vel_noise_std = 0.1
+            self.lin_vel_noise_std_hp = 0.025
+        elif self.mode == "mid":
+            self.lin_acc_noise_std = 0.3
+            self.lin_acc_noise_std_hp = 0.15
+            self.lin_vel_noise_std = 1
+            self.lin_vel_noise_std_hp = 0.5
+        elif self.mode == "high":
+            self.lin_acc_noise_std = 0.5
+            self.lin_acc_noise_std_hp = 0.25
+            self.lin_vel_noise_std = 2
+            self.lin_vel_noise_std_hp = 1
+        else:
+            raise ValueError(f"Invalid mode: {self.mode}")
 
         # pyproj转换器：ENU <-> WGS84
         enu_crs = (
@@ -87,15 +107,76 @@ class PublisherImuGps:
 
         # 发布器
         self.pub_imu = rospy.Publisher(f"/drone_{self.drone_id}/imu", Imu, queue_size=10)
+        self.pub_imu_hp = rospy.Publisher(f"/drone_{self.drone_id}/imu_hp", Imu, queue_size=10)
+        
+        self.pub_vel = rospy.Publisher(f"/drone_{self.drone_id}/vel_noisy", TwistStamped, queue_size=10)
+        self.pub_vel_hp = rospy.Publisher(f"/drone_{self.drone_id}/vel_noisy_hp", TwistStamped, queue_size=10)
+        
         self.pub_gps = rospy.Publisher(f"/drone_{self.drone_id}/gps", NavSatFix, queue_size=10)
         self.pub_gps_vel = rospy.Publisher(f"/drone_{self.drone_id}/gps_vel", TwistStamped, queue_size=10)
 
+        self.pub_noisy_gt = rospy.Publisher(f"/drone_{self.drone_id}_visual_slam/odom_n", Odometry, queue_size=10)
+        
         # 订阅视觉里程计
         rospy.Subscriber(f"/drone_{self.drone_id}_visual_slam/odom", Odometry, self.odom_callback)
 
         rospy.loginfo("[imu_publisher_with_gps] Node started.")
         rospy.spin()
+        
+    def imu_publisher(self, msg, lin_acc, ang_acc, acc_noise_std, ang_noise_std, quat, publisher_imu):     
+        
+        lin_acc_noisy = lin_acc + np.random.normal(0, acc_noise_std, 3)
+        # --- 角加速度 ---
+        # ang_acc_noisy = ang_acc + get_noise_sample(ang_acc_noise_buffer, ang_acc_noise_std, noise_buffer_size)
+        ang_acc_noisy = ang_acc + np.random.normal(0, ang_noise_std, 3)
+        
+        # --- 给 orientation 加噪声 ---
+        # 1. 转成欧拉角
+        euler = np.array(tf_trans.euler_from_quaternion(quat))
+        # 2. 每个欧拉角加高斯噪声
+        euler_noisy = euler + np.random.normal(0, ori_noise_std, 3)
+        # 3. 转回四元数
+        quat_noisy = tf_trans.quaternion_from_euler(*euler_noisy)
+        
+        # --- 打包 IMU 消息 ---
+        imu_msg = Imu()
+        imu_msg.header.stamp = msg.header.stamp
+        imu_msg.header.frame_id = "base_link"
+        imu_msg.orientation.x = quat_noisy[1]
+        imu_msg.orientation.y = quat_noisy[2]
+        imu_msg.orientation.z = quat_noisy[3]
+        imu_msg.orientation.w = quat_noisy[0]
 
+        imu_msg.linear_acceleration.x = lin_acc_noisy[0]
+        imu_msg.linear_acceleration.y = lin_acc_noisy[1]
+        imu_msg.linear_acceleration.z = lin_acc_noisy[2]
+        imu_msg.angular_velocity.x = ang_acc_noisy[0]
+        imu_msg.angular_velocity.y = ang_acc_noisy[1]
+        imu_msg.angular_velocity.z = ang_acc_noisy[2]
+
+        # 协方差矩阵
+        imu_msg.orientation_covariance = [ori_noise_std**2, 0, 0,
+                                        0, ori_noise_std**2, 0,
+                                        0, 0, ori_noise_std**2]
+        imu_msg.angular_velocity_covariance = [ang_noise_std**2, 0, 0,
+                                            0, ang_noise_std**2, 0,
+                                            0, 0, ang_noise_std**2]
+        imu_msg.linear_acceleration_covariance = [acc_noise_std**2, 0, 0,
+                                                0, acc_noise_std**2, 0,
+                                                0, 0, acc_noise_std**2]
+        publisher_imu.publish(imu_msg)
+    
+    def vel_publisher(self, msg, vel, vel_noise_std, publisher_vel):
+        noisy_vel = vel + vel_noise_std * np.sin(np.random.normal(0, vel_noise_std, 3))
+        
+        vel_msg = TwistStamped()
+        vel_msg.header.stamp = msg.header.stamp
+        vel_msg.header.frame_id = "base_link"
+        vel_msg.twist.linear.x = noisy_vel[0]
+        vel_msg.twist.linear.y = noisy_vel[1]
+        vel_msg.twist.linear.z = noisy_vel[2]
+        publisher_vel.publish(vel_msg)
+        
     def odom_callback(self, msg):
         # print(self.alt0, self.lat0, self.lon0)
         # print(f"/{self.frame_prefix}/imu")
@@ -116,58 +197,40 @@ class PublisherImuGps:
                 vel = (pos - self.prev_pos) / dt
                 lin_acc = (vel - self.prev_vel) / dt
                 lin_acc[2] += GRAVITY_Z
-                # lin_acc_noisy = lin_acc + get_noise_sample(lin_acc_noise_buffer, lin_acc_noise_std, noise_buffer_size)
-                lin_acc_noisy = lin_acc + lin_acc_noise_std * np.sin(np.random.normal(0, lin_acc_noise_std, 3))
-                # --- 角加速度 ---
                 ang_vel = quat_to_ang_vel(self.prev_quat, quat, dt)
                 ang_acc = (ang_vel - self.prev_ang_vel) / dt
-                # ang_acc_noisy = ang_acc + get_noise_sample(ang_acc_noise_buffer, ang_acc_noise_std, noise_buffer_size)
-                ang_acc_noisy = ang_acc + ang_acc_noise_std * np.sin(np.random.normal(0, ang_acc_noise_std, 3))
                 
-                # --- 给 orientation 加噪声 ---
-                # 1. 转成欧拉角
-                euler = np.array(tf_trans.euler_from_quaternion(quat))
-                # 2. 每个欧拉角加高斯噪声
-                euler_noisy = euler + np.random.normal(0, ori_noise_std, 3)
-                # 3. 转回四元数
-                quat_noisy = tf_trans.quaternion_from_euler(*euler_noisy)
+                self.imu_publisher(msg, lin_acc, ang_acc, self.lin_acc_noise_std, ori_noise_std, quat, self.pub_imu)
+                self.imu_publisher(msg, lin_acc, ang_acc, self.lin_acc_noise_std_hp, ori_noise_std, quat, self.pub_imu_hp)
 
-                # --- 打包 IMU 消息 ---
-                imu_msg = Imu()
-                imu_msg.header.stamp = msg.header.stamp
-                imu_msg.header.frame_id = "base_link"
-                imu_msg.orientation.x = quat_noisy[1]
-                imu_msg.orientation.y = quat_noisy[2]
-                imu_msg.orientation.z = quat_noisy[3]
-                imu_msg.orientation.w = quat_noisy[0]
-
-                imu_msg.linear_acceleration.x = lin_acc_noisy[0]
-                imu_msg.linear_acceleration.y = lin_acc_noisy[1]
-                imu_msg.linear_acceleration.z = lin_acc_noisy[2]
-                imu_msg.angular_velocity.x = ang_acc_noisy[0]
-                imu_msg.angular_velocity.y = ang_acc_noisy[1]
-                imu_msg.angular_velocity.z = ang_acc_noisy[2]
-
-                # 协方差矩阵
-                imu_msg.orientation_covariance = [ori_noise_std**2, 0, 0,
-                                                0, ori_noise_std**2, 0,
-                                                0, 0, ori_noise_std**2]
-                imu_msg.angular_velocity_covariance = [ang_acc_noise_std**2, 0, 0,
-                                                    0, ang_acc_noise_std**2, 0,
-                                                    0, 0, ang_acc_noise_std**2]
-                imu_msg.linear_acceleration_covariance = [lin_acc_noise_std**2, 0, 0,
-                                                        0, lin_acc_noise_std**2, 0,
-                                                        0, 0, lin_acc_noise_std**2]
-
-
+                self.vel_publisher(msg, vel, self.lin_vel_noise_std, self.pub_vel)
+                self.vel_publisher(msg, vel, self.lin_vel_noise_std_hp, self.pub_vel_hp)
 
                 self.prev_vel = vel
                 self.prev_ang_vel = ang_vel
 
                 # 发布 GPS 和 GPS 速度
-                self.pub_imu.publish(imu_msg)
                 self.publish_gps_from_odom(msg)
-
+        
+        vel = np.array([msg.twist.twist.linear.x,
+                        msg.twist.twist.linear.y,
+                        msg.twist.twist.linear.z])
+        
+        n_pos = pos + np.random.normal(0, OUTPUT_POS_STD, 3)
+        n_vel = vel + np.random.normal(0, OUTPUT_VEL_STD, 3)
+        n_odom = Odometry()
+        n_odom.header = msg.header
+        n_odom.child_frame_id = msg.child_frame_id
+        n_odom.pose.pose.position.x = n_pos[0]
+        n_odom.pose.pose.position.y = n_pos[1]
+        n_odom.pose.pose.position.z = n_pos[2]
+        
+        n_odom.twist.twist.linear.x = n_vel[0]
+        n_odom.twist.twist.linear.y = n_vel[1]
+        n_odom.twist.twist.linear.z = n_vel[2]
+        
+        self.pub_noisy_gt.publish(n_odom)
+        
         self.prev_pos = pos
         self.prev_quat = quat
         self.last_t = t

@@ -70,6 +70,7 @@
         <arg name="origin_lat"  value="$(arg origin_lat)"/>
         <arg name="origin_lon"  value="$(arg origin_lon)"/>
         <arg name="origin_alt"  value="$(arg origin_alt)"/>
+        <arg name="mode" value="$(arg run_mode)"/>
       </include>
 
     <!-- FUSION NODE IMU GPS-->
@@ -91,6 +92,9 @@
       <arg name="init_y"      value="$(arg init_y)"/>
       <arg name="init_z"      value="$(arg init_z)"/>
       <arg name="run_mode"    value="$(arg run_mode)"/>
+
+      <arg name="skip_icp" value="false" />
+      <arg name="using_high_precision" value="false" />
     </include>
 
     <!-- FUSION NODE IMU VISION HIGH PRECISION-->
@@ -100,6 +104,9 @@
       <arg name="init_y"      value="$(arg init_y)"/>
       <arg name="init_z"      value="$(arg init_z)"/>
       <arg name="run_mode"    value="$(arg run_mode)"/>
+
+      <arg name="skip_icp" value="false" />
+      <arg name="using_high_precision" value="true" />
     </include>
 
     <node pkg="co_navi_pkg" type="error_analysis.py" name="error_analysis_$(arg drone_id)">
