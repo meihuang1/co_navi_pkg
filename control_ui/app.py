@@ -12,6 +12,9 @@ app = Flask(__name__, static_folder=STATIC_DIR)
 current_process = None
 
 speed_file = "/home/adminn/ros_ws/Fast_Lab/ego-planner-swarm/src/co_navi_pkg/control_ui/data/latest_speed.txt"
+gps_file = "/home/adminn/ros_ws/Fast_Lab/ego-planner-swarm/src/co_navi_pkg/control_ui/data/latest_gps.txt"
+imu_file = "/home/adminn/ros_ws/Fast_Lab/ego-planner-swarm/src/co_navi_pkg/control_ui/data/latest_imu.txt"
+distances_file = "/home/adminn/ros_ws/Fast_Lab/ego-planner-swarm/src/co_navi_pkg/control_ui/data/latest_distances.txt"
 
 
 log_dir = "/home/adminn/ros_ws/Fast_Lab/ego-planner-swarm/log_files"
@@ -66,6 +69,59 @@ def current_speed():
     else:
         speed = 0.0
     return jsonify({"speed": round(speed, 3)})
+
+@app.route("/current_gps")
+def current_gps():
+    # 检查当前选择的算法
+    current_algo = request.args.get('algo', '')
+    if '卫星惯导' not in current_algo:
+        return jsonify({"gps": "GPS数据不可用", "show": False})
+    
+    if os.path.exists(gps_file):
+        try:
+            with open(gps_file, "r") as f:
+                gps_data = f.read().strip()
+        except:
+            gps_data = "GPS数据不可用"
+    else:
+        gps_data = "GPS数据不可用"
+    return jsonify({"gps": gps_data, "show": True})
+
+@app.route("/current_imu")
+def current_imu():
+    # 检查当前选择的算法
+    current_algo = request.args.get('algo', '')
+    # 集群协同算法不显示IMU数据
+    if '集群协同' in current_algo or '空地异构' in current_algo:
+        return jsonify({"imu": "IMU数据不可用", "show": False})
+    
+    if os.path.exists(imu_file):
+        try:
+            with open(imu_file, "r") as f:
+                imu_data = f.read().strip()
+        except:
+            imu_data = "IMU数据不可用"
+    else:
+        imu_data = "IMU数据不可用"
+    return jsonify({"imu": imu_data, "show": True})
+
+@app.route("/current_distances")
+def current_distances():
+    # 检查当前选择的算法
+    current_algo = request.args.get('algo', '')
+    # 只有集群协同算法才显示距离数据
+    if '集群协同' not in current_algo and '空地异构' not in current_algo:
+        return jsonify({"distances": "距离数据不可用", "show": False})
+    
+    if os.path.exists(distances_file):
+        try:
+            with open(distances_file, "r") as f:
+                distances_data = f.read().strip()
+        except:
+            distances_data = "距离数据不可用"
+    else:
+        distances_data = "距离数据不可用"
+    return jsonify({"distances": distances_data, "show": True})
 
 @app.route("/")
 def index():

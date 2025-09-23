@@ -3,7 +3,7 @@
   <arg name="map_size_y" value="30.0"/>
   <arg name="map_size_z" value="0.3"/>
 
-  <arg name="total_drones" value="5"/>
+  <arg name="total_drones" value="7"/>
   <arg name="mode" value="3d"/>
   <arg name="run_mode" value="low"/>
   <!-- Launch Rviz node -->

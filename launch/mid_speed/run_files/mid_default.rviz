@@ -161,6 +161,7 @@ Panels:
       Expanded:
         - /drone01
         - /drone01/Simulation1
+        - /drone31/Mapping1/map inflate1
       Splitter Ratio: 0.5
     Tree Height: 801
 Preferences:
@@ -460,7 +461,7 @@ Visualization Manager:
               Size (Pixels): 3
               Size (m): 0.10000000149011612
               Style: Flat Squares
-              Topic: /drone_1_pcl_render_node/pcl_render_node/cloud_bigger
+              Topic: /drone_1_pcl_render_node/rendered_pcl
               Unreliable: false
               Use Fixed Frame: true
               Use rainbow: true
@@ -474,7 +475,7 @@ Visualization Manager:
               Marker Topic: /drone_1_odom_visualization/robot
               Name: robot
               Namespaces:
-                {}
+                mesh: true
               Queue Size: 100
               Value: true
             - Class: rviz/Image
@@ -588,7 +589,7 @@ Visualization Manager:
               Size (Pixels): 3
               Size (m): 0.10000000149011612
               Style: Flat Squares
-              Topic: /drone_2_pcl_render_node/pcl_render_node/cloud_bigger
+              Topic: /drone_2_pcl_render_node/rendered_pcl
               Unreliable: false
               Use Fixed Frame: true
               Use rainbow: true
@@ -602,7 +603,7 @@ Visualization Manager:
               Marker Topic: /drone_2_odom_visualization/robot
               Name: robot
               Namespaces:
-                {}
+                mesh: true
               Queue Size: 100
               Value: true
             - Class: rviz/Image
@@ -716,7 +717,7 @@ Visualization Manager:
               Size (Pixels): 3
               Size (m): 0.10000000149011612
               Style: Flat Squares
-              Topic: /drone_3_pcl_render_node/pcl_render_node/cloud_bigger
+              Topic: /drone_3_pcl_render_node/rendered_pcl
               Unreliable: false
               Use Fixed Frame: true
               Use rainbow: true
@@ -730,7 +731,7 @@ Visualization Manager:
               Marker Topic: /drone_3_odom_visualization/robot
               Name: robot
               Namespaces:
-                {}
+                mesh: true
               Queue Size: 100
               Value: true
             - Class: rviz/Image
@@ -844,7 +845,7 @@ Visualization Manager:
               Size (Pixels): 3
               Size (m): 0.10000000149011612
               Style: Flat Squares
-              Topic: /drone_4_pcl_render_node/pcl_render_node/cloud_bigger
+              Topic: /drone_4_pcl_render_node/rendered_pcl
               Unreliable: false
               Use Fixed Frame: true
               Use rainbow: true
@@ -858,7 +859,7 @@ Visualization Manager:
               Marker Topic: /drone_4_odom_visualization/robot
               Name: robot
               Namespaces:
-                {}
+                mesh: true
               Queue Size: 100
               Value: true
             - Class: rviz/Image
@@ -3054,6 +3055,6 @@ Window Geometry:
     collapsed: false
   Width: 1866
   X: 2991
-  Y: 341
+  Y: 304
   depth:
     collapsed: false

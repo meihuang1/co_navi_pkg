@@ -22,7 +22,7 @@
     <arg name="odom_topic" value="visual_slam/odom"/>
 
     <!-- Launch Rviz node -->
- <include file="$(find co_navi_pkg)/launch/mid_speed/run_files/rviz.launch"/>
+ <include file="$(find co_navi_pkg)/launch/mid_speed/run_files/rviz_no_depth.launch"/>
     
     <include file="$(find co_navi_pkg)/launch/mid_speed/map_drones_generator.launch">
         <arg name="map_size_x" value="$(arg map_size_x)"/>

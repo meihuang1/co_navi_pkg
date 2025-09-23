@@ -24,7 +24,7 @@
     <arg name="run_mode"    value="low"/>
     <!-- Launch Rviz node -->
 
-    <include file="$(find ego_planner)/launch/rviz.launch"/>
+    <include file="$(find co_navi_pkg)/launch/low_speed/run_files/rviz_no_depth.launch"/>
     
     <include file="$(find co_navi_pkg)/launch/low_speed/map_drones_generator.launch">
         <arg name="map_size_x" value="$(arg map_size_x)"/>

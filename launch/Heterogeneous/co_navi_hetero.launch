@@ -1,5 +1,5 @@
 <launch>
-  <arg name="map_size_x" value="42.0"/>
+  <arg name="map_size_x" value="46.0"/>
   <arg name="map_size_y" value="30.0"/>
   <arg name="map_size_z" value="0.3"/>
 

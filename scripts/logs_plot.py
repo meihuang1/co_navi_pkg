@@ -128,13 +128,13 @@ def plot_and_save(file_path):
                 error_times.append(t)
         return error_times, errors
 
-    pos_err_x_times, pos_err_x = compute_component_error(times_gt, pos_gt_x, times_fused, pos_fused_x)
-    pos_err_y_times, pos_err_y = compute_component_error(times_gt, pos_gt_y, times_fused, pos_fused_y)
-    pos_err_z_times, pos_err_z = compute_component_error(times_gt, pos_gt_z, times_fused, pos_fused_z)
+    # pos_err_x_times, pos_err_x = compute_component_error(times_gt, pos_gt_x, times_fused, pos_fused_x)
+    # pos_err_y_times, pos_err_y = compute_component_error(times_gt, pos_gt_y, times_fused, pos_fused_y)
+    # pos_err_z_times, pos_err_z = compute_component_error(times_gt, pos_gt_z, times_fused, pos_fused_z)
 
-    vel_err_x_times, vel_err_x = compute_component_error(times_gt, vel_gt_x, times_fused, vel_fused_x)
-    vel_err_y_times, vel_err_y = compute_component_error(times_gt, vel_gt_y, times_fused, vel_fused_y)
-    vel_err_z_times, vel_err_z = compute_component_error(times_gt, vel_gt_z, times_fused, vel_fused_z)
+    # vel_err_x_times, vel_err_x = compute_component_error(times_gt, vel_gt_x, times_fused, vel_fused_x)
+    # vel_err_y_times, vel_err_y = compute_component_error(times_gt, vel_gt_y, times_fused, vel_fused_y)
+    # vel_err_z_times, vel_err_z = compute_component_error(times_gt, vel_gt_z, times_fused, vel_fused_z)
 
     # X轴对比 (0,0) 和 (0,1)
     axs[0,0].plot(times_gt, pos_gt_x, label="GT pos x", color="blue")

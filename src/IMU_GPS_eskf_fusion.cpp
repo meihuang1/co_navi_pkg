@@ -101,7 +101,8 @@ public:
         // ---- init state / covariance
         q_wb_ = Quat::Identity();
         v_w_.setZero();
-        p_w_.setZero();
+        // p_w_.setZero();
+        p_w_ = Vec3(0, 0, init_z_);
         bg_.setZero();
         ba_.setZero();
 

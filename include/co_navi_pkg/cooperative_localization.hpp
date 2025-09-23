@@ -11,6 +11,7 @@
 #include <boost/bind.hpp>
 #include <deque>
 #include <std_msgs/Float64MultiArray.h>
+#include <co_navi_pkg/hpFnc.hpp>
 class CooperativeLocalization
 {
 public:
@@ -56,7 +57,7 @@ public:
             distance3d_subs_.push_back(sub3d);
         }
         odom_vis_sub_ = nh_.subscribe<nav_msgs::Odometry>(
-            topic_prefix + "_visual_slam/odom", 1,
+            topic_prefix + "_visual_slam/odom_n", 1,
             &CooperativeLocalization::odomVisCallback, this);
         // 订阅 IMU 积分结果（用于 Z）
         imu_sub_ = nh_.subscribe<nav_msgs::Odometry>(
@@ -100,7 +101,8 @@ private:
         my_z_ = msg->pose.pose.position.z;
         tryTrilateration();
     }
-    void odomVisCallback(const nav_msgs::Odometry::ConstPtr &msg){
+    void odomVisCallback(const nav_msgs::Odometry::ConstPtr &msg)
+    {
         Eigen::Vector3d pos(msg->pose.pose.position.x,
                             msg->pose.pose.position.y,
                             msg->pose.pose.position.z);
@@ -329,23 +331,29 @@ private:
         msg.twist.twist.linear.x = myVel_.x();
         msg.twist.twist.linear.y = myVel_.y();
         msg.twist.twist.linear.z = myVel_.z();
-
+        if (abs(pos.z() < 1e-6))
+        {
+            return;
+        }
         fused_odom_pub_.publish(msg);
 
         std_msgs::Float64MultiArray err_msgs;
         Eigen::Vector3d pos_err = visPos_ - pos;
-        Eigen::Vector3d vel_err = visVel_ - myVel_;
+
+        Eigen::Vector3d outVel = outputProcessing(visVel_, myVel_, "low", true);
+
+        Eigen::Vector3d vel_err = visVel_ - outVel;
 
         err_msgs.data = {pos_err.x(), pos_err.y(), pos_err.z(), pos_err.norm(),
-                        vel_err.x(), vel_err.y(), vel_err.z(), vel_err.norm()};
+                         vel_err.x(), vel_err.y(), vel_err.z(), vel_err.norm()};
         co_error_pub_.publish(err_msgs);
 
         if (mode_ == "3d")
-            ROS_INFO_THROTTLE(1.0, "Published 3D fused odom: (%.3f, %.3f, %.3f)", 
-                pos.x(), pos.y(), pos.z());
+            ROS_INFO_THROTTLE(1.0, "Published 3D fused odom: (%.3f, %.3f, %.3f)",
+                              pos.x(), pos.y(), pos.z());
         else
-            ROS_INFO_THROTTLE(1.0, "Published 2D fused odom: (%.3f, %.3f, %.3f)", 
-                pos.x(), pos.y(), pos.z());
+            ROS_INFO_THROTTLE(1.0, "Published 2D fused odom: (%.3f, %.3f, %.3f)",
+                              pos.x(), pos.y(), pos.z());
     }
 };
 
