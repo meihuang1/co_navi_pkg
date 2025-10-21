@@ -24,7 +24,7 @@
     <!-- Launch Rviz node -->
     <include file="$(find co_navi_pkg)/launch/high_speed/run_files/rviz_no_depth.launch"/>
     
-    <include file="$(find co_navi_pkg)/launch/high_speed/map_drones_generator.launch">
+    <include file="$(find co_navi_pkg)/launch/high_speed/map_drones_generator_path.launch">
         <arg name="map_size_x" value="$(arg map_size_x)"/>
         <arg name="map_size_y" value="$(arg map_size_y)"/>
         <arg name="map_size_z" value="$(arg map_size_z)"/>

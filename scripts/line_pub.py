@@ -3,6 +3,7 @@ import rospy
 from nav_msgs.msg import Odometry
 from std_msgs.msg import Int32
 import numpy as np
+import tf.transformations as tf_trans
 
 class SmoothLineTrajectory:
     def __init__(self):
@@ -141,6 +142,52 @@ class SmoothLineTrajectory:
         self.pos_x += (self.x_target - self.x_init) * ratio
         self.pos_y += (self.y_target - self.y_init) * ratio
 
+    def compute_quaternion_from_acceleration(self, acc_x, acc_y):
+        """
+        根据水平加速度计算四旋翼的姿态四元数
+        
+        原理：四旋翼通过倾斜机体产生水平加速度
+        - 推力方向 = 重力 + 所需加速度
+        - 从推力方向可以反推出 roll 和 pitch 角
+        
+        参数:
+            acc_x: x方向加速度 (m/s^2)
+            acc_y: y方向加速度 (m/s^2)
+            
+        返回:
+            四元数 [x, y, z, w]
+        """
+        GRAVITY = 9.81  # 重力加速度
+        
+        # 计算所需的总推力方向（在世界坐标系中）
+        # 推力需要抵消重力并产生水平加速度
+        thrust_x = acc_x
+        thrust_y = acc_y
+        thrust_z = GRAVITY  # 抵消重力
+        
+        # 推力向量模长
+        thrust_mag = np.sqrt(thrust_x**2 + thrust_y**2 + thrust_z**2)
+        
+        # 归一化推力方向
+        if thrust_mag > 0.001:
+            thrust_dir = np.array([thrust_x, thrust_y, thrust_z]) / thrust_mag
+        else:
+            thrust_dir = np.array([0.0, 0.0, 1.0])
+        
+        # 计算 pitch 和 roll
+        # pitch: 绕 y 轴旋转（前后倾斜）
+        # roll: 绕 x 轴旋转（左右倾斜）
+        pitch = np.arctan2(thrust_dir[0], thrust_dir[2])  # 前倾为正
+        roll = np.arctan2(-thrust_dir[1], thrust_dir[2])  # 右倾为正
+        
+        # yaw 保持为 0（或可以根据速度方向计算）
+        yaw = 0.0
+        
+        # 将欧拉角转换为四元数 (roll, pitch, yaw)
+        quaternion = tf_trans.quaternion_from_euler(roll, pitch, yaw)
+        
+        return quaternion
+
     def publish_odom(self):
         odom = Odometry()
         odom.header.stamp = rospy.Time.now()
@@ -156,15 +203,30 @@ class SmoothLineTrajectory:
         odom.pose.pose.position.y = self.pos_y + noise_y
         odom.pose.pose.position.z = self.z_height + noise_z
 
+        # === 计算加速度方向（沿轨迹方向）===
+        dist = np.hypot(self.x_target - self.x_init, self.y_target - self.y_init)
+        if dist > 0:
+            # 单位方向向量
+            dir_x = (self.x_target - self.x_init) / dist
+            dir_y = (self.y_target - self.y_init) / dist
+            # 加速度分解到 x, y 方向
+            acc_x = self.acc * dir_x
+            acc_y = self.acc * dir_y
+        else:
+            acc_x = 0.0
+            acc_y = 0.0
+
+        # === 根据加速度计算四旋翼姿态 ===
+        quaternion = self.compute_quaternion_from_acceleration(acc_x, acc_y)
+        odom.pose.pose.orientation.x = quaternion[0]
+        odom.pose.pose.orientation.y = quaternion[1]
+        odom.pose.pose.orientation.z = quaternion[2]
+        odom.pose.pose.orientation.w = quaternion[3]
+
         # === 速度 (轨迹速度 + 噪声的一阶导数) ===
         odom.twist.twist.linear.x = self.vel + np.random.randn() * self.vel_noise + noise_x_dot
         odom.twist.twist.linear.y = 0.0 + np.random.randn() * self.vel_noise + noise_y_dot
         odom.twist.twist.linear.z = 0.0 + np.random.randn() * self.vel_noise + noise_z_dot
-
-        odom.pose.pose.orientation.w = 1
-        odom.twist.covariance[0] = self.acc
-        
-        odom.pose.pose.orientation.w = 1
 
         # twist.covariance 用作输出加速度
         odom.twist.covariance[0] = self.acc

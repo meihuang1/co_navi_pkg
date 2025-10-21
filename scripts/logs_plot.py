@@ -79,13 +79,13 @@ def compute_stats_table(pos_err, vel_err):
     # 构建表格
     table = f"""
 +---------------------+----------+---------+---------+
-|       Metric        |   Mean   |   Max   |   MSE   |
+|       Metric        |   Mean   |   Max   |   RMSE  |
 +---------------------+----------+---------+---------+
 | Position error [m]  | {pos_mean:7.4f}  | {pos_max:7.4f} | {pos_mse:7.4f} |
 | Velocity error [m/s]| {vel_mean:7.4f}  | {vel_max:7.4f} | {vel_mse:7.4f} |
 +---------------------+----------+---------+---------+
 """
-    print("STATS_OUTPUT:")
+    print("ERROR_OUTPUT:")
     print(table)
 
 
@@ -93,8 +93,6 @@ def plot_and_save(file_path):
     base_name = os.path.basename(file_path).replace(".csv","")
     times_gt, pos_gt, vel_gt, times_fused, pos_fused, vel_fused, times_err, pos_err, vel_err = load_csv(file_path)
 
-    # 计算统计数据
-    compute_stats_table(pos_err, vel_err)
     fig, axs = plt.subplots(4, 2, figsize=(15, 16))
 
     # 提取x, y, z分量
@@ -128,13 +126,55 @@ def plot_and_save(file_path):
                 error_times.append(t)
         return error_times, errors
 
-    # pos_err_x_times, pos_err_x = compute_component_error(times_gt, pos_gt_x, times_fused, pos_fused_x)
-    # pos_err_y_times, pos_err_y = compute_component_error(times_gt, pos_gt_y, times_fused, pos_fused_y)
-    # pos_err_z_times, pos_err_z = compute_component_error(times_gt, pos_gt_z, times_fused, pos_fused_z)
+    # 计算各维度误差
+    pos_err_x_times, pos_err_x = compute_component_error(times_gt, pos_gt_x, times_fused, pos_fused_x)
+    pos_err_y_times, pos_err_y = compute_component_error(times_gt, pos_gt_y, times_fused, pos_fused_y)
+    pos_err_z_times, pos_err_z = compute_component_error(times_gt, pos_gt_z, times_fused, pos_fused_z)
 
-    # vel_err_x_times, vel_err_x = compute_component_error(times_gt, vel_gt_x, times_fused, vel_fused_x)
-    # vel_err_y_times, vel_err_y = compute_component_error(times_gt, vel_gt_y, times_fused, vel_fused_y)
-    # vel_err_z_times, vel_err_z = compute_component_error(times_gt, vel_gt_z, times_fused, vel_fused_z)
+    vel_err_x_times, vel_err_x = compute_component_error(times_gt, vel_gt_x, times_fused, vel_fused_x)
+    vel_err_y_times, vel_err_y = compute_component_error(times_gt, vel_gt_y, times_fused, vel_fused_y)
+    vel_err_z_times, vel_err_z = compute_component_error(times_gt, vel_gt_z, times_fused, vel_fused_z)
+    
+    # 计算真正的二范数误差
+    def compute_norm_error(err_x_times, err_x, err_y_times, err_y, err_z_times, err_z):
+        # 找到所有时间点的交集
+        all_times = sorted(set(err_x_times + err_y_times + err_z_times))
+        norm_errors = []
+        norm_times = []
+        
+        for t in all_times:
+            # 找到最接近的x, y, z误差值
+            if err_x_times:
+                x_idx = min(range(len(err_x_times)), key=lambda i: abs(err_x_times[i] - t))
+                err_x_val = err_x[x_idx]
+            else:
+                err_x_val = 0.0
+                
+            if err_y_times:
+                y_idx = min(range(len(err_y_times)), key=lambda i: abs(err_y_times[i] - t))
+                err_y_val = err_y[y_idx]
+            else:
+                err_y_val = 0.0
+                
+            if err_z_times:
+                z_idx = min(range(len(err_z_times)), key=lambda i: abs(err_z_times[i] - t))
+                err_z_val = err_z[z_idx]
+            else:
+                err_z_val = 0.0
+            
+            # 计算二范数
+            norm_error = math.sqrt(err_x_val**2 + err_y_val**2 + err_z_val**2)
+            norm_errors.append(norm_error)
+            norm_times.append(t)
+            
+        return norm_times, norm_errors
+    
+    # 计算真正的二范数误差
+    real_pos_err_times, real_pos_err = compute_norm_error(pos_err_x_times, pos_err_x, pos_err_y_times, pos_err_y, pos_err_z_times, pos_err_z)
+    real_vel_err_times, real_vel_err = compute_norm_error(vel_err_x_times, vel_err_x, vel_err_y_times, vel_err_y, vel_err_z_times, vel_err_z)
+    
+    # 计算统计数据 - 使用实时计算的误差
+    compute_stats_table(real_pos_err, real_vel_err)
 
     # X轴对比 (0,0) 和 (0,1)
     axs[0,0].plot(times_gt, pos_gt_x, label="GT pos x", color="blue")
@@ -175,18 +215,20 @@ def plot_and_save(file_path):
     axs[2,1].legend()
     axs[2,1].set_title("Velocity Z comparison")
 
-    # 误差曲线 (3,0) 和 (3,1)
-    axs[3,0].plot(times_err, pos_err, label="Position error norm", color="b")
+    # 误差曲线 (3,0) 和 (3,1) - 使用实时计算的二范数
+    axs[3,0].plot(real_pos_err_times, real_pos_err, label="Real Position Error Norm", color="b", linewidth=2)
+    axs[3,0].plot(times_err, pos_err, label="CSV Position Error Norm", color="orange", alpha=0.7, linestyle="--")
     axs[3,0].set_ylabel("Position error [m]")
     axs[3,0].legend()
     axs[3,0].set_xlabel("Time [s]")
-    axs[3,0].set_title("Position Error")
+    axs[3,0].set_title("Position Error (Real vs CSV)")
 
-    axs[3,1].plot(times_err, vel_err, label="Velocity error norm", color="r")
+    axs[3,1].plot(real_vel_err_times, real_vel_err, label="Real Velocity Error Norm", color="r", linewidth=2)
+    axs[3,1].plot(times_err, vel_err, label="CSV Velocity Error Norm", color="orange", alpha=0.7, linestyle="--")
     axs[3,1].set_ylabel("Velocity error [m/s]")
     axs[3,1].legend()
     axs[3,1].set_xlabel("Time [s]")
-    axs[3,1].set_title("Velocity Error")
+    axs[3,1].set_title("Velocity Error (Real vs CSV)")
 
     plt.suptitle(base_name, fontsize=14)
     plt.tight_layout(rect=[0, 0, 1, 0.95])

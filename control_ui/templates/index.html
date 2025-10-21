@@ -15,7 +15,7 @@
   </select>
 
   <label>定位算法选择: </label>
-  <select id="algo" onchange="refreshGPS(); refreshIMU(); refreshDistances();">
+  <select id="algo" onchange="refreshGPS(); refreshIMU(); refreshMAG(); refreshDistances();">
     {% for a in algos %}
     <option value="{{a}}">{{a}}</option>
     {% endfor %}
@@ -29,7 +29,7 @@
 
   <h3>实时速度: <span id="current_speed">0.00</span> m/s</h3>
 
-  <div id="sensor_data_container" style="display: flex; gap: 20px; margin: 20px 0;">
+  <div id="sensor_data_container" style="display: flex; gap: 20px; margin: 20px 0; flex-wrap: wrap;">
     <div id="gps_box" style="border: 2px solid #4CAF50; padding: 15px; border-radius: 8px; background-color: #f9f9f9; min-width: 300px; display: none;">
       <h4 style="margin-top: 0; color: #4CAF50;">📡 GPS数据</h4>
       <pre id="current_gps" style="margin: 0; font-family: monospace; font-size: 12px;">GPS数据不可用</pre>
@@ -38,6 +38,11 @@
     <div id="imu_box" style="border: 2px solid #2196F3; padding: 15px; border-radius: 8px; background-color: #f9f9f9; min-width: 300px; display: none;">
       <h4 style="margin-top: 0; color: #2196F3;">📊 IMU数据</h4>
       <pre id="current_imu" style="margin: 0; font-family: monospace; font-size: 12px;">IMU数据不可用</pre>
+    </div>
+    
+    <div id="mag_box" style="border: 2px solid #9C27B0; padding: 15px; border-radius: 8px; background-color: #f9f9f9; min-width: 300px; display: none;">
+      <h4 style="margin-top: 0; color: #9C27B0;">🧲 磁力计数据</h4>
+      <pre id="current_mag" style="margin: 0; font-family: monospace; font-size: 12px;">磁力计数据不可用</pre>
     </div>
     
     <div id="distances_box" style="border: 2px solid #FF9800; padding: 15px; border-radius: 8px; background-color: #f9f9f9; min-width: 300px; display: none;">
@@ -64,9 +69,10 @@ function updateAlgos() {
     opt.innerText = algo;
     algoSelect.appendChild(opt);
   });
-  // 算法选择变化时立即刷新GPS、IMU和距离显示
+  // 算法选择变化时立即刷新GPS、IMU、MAG和距离显示
   refreshGPS();
   refreshIMU();
+  refreshMAG();
   refreshDistances();
 }
 
@@ -152,6 +158,22 @@ function refreshIMU() {
     });
 }
 
+// 从文件实时刷新磁力计数据
+function refreshMAG() {
+  const currentAlgo = document.getElementById("algo").value;
+  fetch(`/current_mag?algo=${encodeURIComponent(currentAlgo)}`)
+    .then(r => r.json())
+    .then(data => {
+      const magBox = document.getElementById("mag_box");
+      if (data.show) {
+        magBox.style.display = "block";
+        document.getElementById("current_mag").innerText = data.mag;
+      } else {
+        magBox.style.display = "none";
+      }
+    });
+}
+
 // 从文件实时刷新距离数据
 function refreshDistances() {
   const currentAlgo = document.getElementById("algo").value;
@@ -172,6 +194,7 @@ function refreshDistances() {
 setInterval(refreshSpeed, 200);
 setInterval(refreshGPS, 500);
 setInterval(refreshIMU, 200);
+setInterval(refreshMAG, 200);
 setInterval(refreshDistances, 300);
 </script>
 </body>

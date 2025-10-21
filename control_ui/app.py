@@ -14,6 +14,7 @@ current_process = None
 speed_file = "/home/adminn/ros_ws/Fast_Lab/ego-planner-swarm/src/co_navi_pkg/control_ui/data/latest_speed.txt"
 gps_file = "/home/adminn/ros_ws/Fast_Lab/ego-planner-swarm/src/co_navi_pkg/control_ui/data/latest_gps.txt"
 imu_file = "/home/adminn/ros_ws/Fast_Lab/ego-planner-swarm/src/co_navi_pkg/control_ui/data/latest_imu.txt"
+mag_file = "/home/adminn/ros_ws/Fast_Lab/ego-planner-swarm/src/co_navi_pkg/control_ui/data/latest_mag.txt"
 distances_file = "/home/adminn/ros_ws/Fast_Lab/ego-planner-swarm/src/co_navi_pkg/control_ui/data/latest_distances.txt"
 
 
@@ -23,23 +24,23 @@ plot_script = "/home/adminn/ros_ws/Fast_Lab/ego-planner-swarm/src/co_navi_pkg/sc
 # 路径映射
 launch_paths = {
     "低速": {
-        "视觉惯导定位算法": "F_low_imu_vision.launch",
-        "卫星惯导定位算法": "F_low_imu_gps.launch",
-        "视觉加高精度惯导定位算法": "F_low_imu_vision_high_precision.launch",
-        "集群协同定位算法": "F_low_cooperative_navi.launch",
+        "基于低成本惯性器件的视觉/INS的导航算法": "F_low_imu_vision.launch",
+        "基于低成本惯性器件的GNSS/INS的导航算法": "F_low_imu_gps.launch",
+        "基于视觉/INS/地磁等多传感器融合方法的仿生导航算法": "F_low_imu_vision_high_precision.launch",
+        "基于相对测量信息的协同导航算法": "F_low_cooperative_navi.launch",
         "空地异构协同定位算法": "F_low_cooperative_navi_hetero.launch"
     },
     "中速": {
-        "视觉惯导定位算法": "F_mid_imu_vision.launch",
-        "卫星惯导定位算法": "F_mid_imu_gps.launch",
-        "视觉加高精度惯导定位算法": "F_mid_imu_vision_high_precision.launch",
-        "集群协同定位算法": "F_mid_cooperative_navi.launch"
+        "基于低成本惯性器件的视觉/INS的导航算法": "F_mid_imu_vision.launch",
+        "基于低成本惯性器件的GNSS/INS的导航算法": "F_mid_imu_gps.launch",
+        "基于视觉/INS/地磁等多传感器融合方法的仿生导航算法": "F_mid_imu_vision_high_precision.launch",
+        "基于相对测量信息的协同导航算法": "F_mid_cooperative_navi.launch"
     },
     "高速": {
-        "视觉惯导定位算法": "F_high_imu_vision.launch",
-        "卫星惯导定位算法": "F_high_imu_gps.launch",
-        "视觉加高精度惯导定位算法": "F_high_imu_vision_high_precision.launch",
-        "集群协同定位算法": "F_high_cooperative_navi.launch"
+        "基于低成本惯性器件的视觉/INS的导航算法": "F_high_imu_vision.launch",
+        "基于低成本惯性器件的GNSS/INS的导航算法": "F_high_imu_gps.launch",
+        "基于视觉/INS/地磁等多传感器融合方法的仿生导航算法": "F_high_imu_vision_high_precision.launch",
+        "基于相对测量信息的协同导航算法": "F_high_cooperative_navi.launch"
     }
 }
 
@@ -51,10 +52,10 @@ speed_dirs = {
 }
 
 fusion_modes = {
-    "视觉惯导定位算法": "imu_vision",
-    "卫星惯导定位算法": "imu_gps",
-    "视觉加高精度惯导定位算法": "imu_vision_high_precision",
-    "集群协同定位算法": "cooperation_navigation",
+    "基于低成本惯性器件的视觉/INS的导航算法": "imu_vision",
+    "基于低成本惯性器件的GNSS/INS的导航算法": "imu_gps",
+    "基于视觉/INS/地磁等多传感器融合方法的仿生导航算法": "imu_vision_high_precision",
+    "基于相对测量信息的协同导航算法": "cooperation_navigation",
     "空地异构协同定位算法": "cooperation_navigation_hetero",
 }
 
@@ -74,7 +75,7 @@ def current_speed():
 def current_gps():
     # 检查当前选择的算法
     current_algo = request.args.get('algo', '')
-    if '卫星惯导' not in current_algo:
+    if 'GNSS/INS' not in current_algo:
         return jsonify({"gps": "GPS数据不可用", "show": False})
     
     if os.path.exists(gps_file):
@@ -91,8 +92,8 @@ def current_gps():
 def current_imu():
     # 检查当前选择的算法
     current_algo = request.args.get('algo', '')
-    # 集群协同算法不显示IMU数据
-    if '集群协同' in current_algo or '空地异构' in current_algo:
+    # 协同导航算法不显示IMU数据
+    if '协同导航' in current_algo or '空地异构' in current_algo:
         return jsonify({"imu": "IMU数据不可用", "show": False})
     
     if os.path.exists(imu_file):
@@ -105,12 +106,30 @@ def current_imu():
         imu_data = "IMU数据不可用"
     return jsonify({"imu": imu_data, "show": True})
 
+@app.route("/current_mag")
+def current_mag():
+    # 检查当前选择的算法
+    current_algo = request.args.get('algo', '')
+    # 只有基于视觉/INS/地磁等多传感器融合方法的仿生导航算法才显示磁力计数据
+    if '地磁' not in current_algo:
+        return jsonify({"mag": "磁力计数据不可用", "show": False})
+    
+    if os.path.exists(mag_file):
+        try:
+            with open(mag_file, "r") as f:
+                mag_data = f.read().strip()
+        except:
+            mag_data = "磁力计数据不可用"
+    else:
+        mag_data = "磁力计数据不可用"
+    return jsonify({"mag": mag_data, "show": True})
+
 @app.route("/current_distances")
 def current_distances():
     # 检查当前选择的算法
     current_algo = request.args.get('algo', '')
-    # 只有集群协同算法才显示距离数据
-    if '集群协同' not in current_algo and '空地异构' not in current_algo:
+    # 只有协同导航算法才显示距离数据
+    if '协同导航' not in current_algo and '空地异构' not in current_algo:
         return jsonify({"distances": "距离数据不可用", "show": False})
     
     if os.path.exists(distances_file):

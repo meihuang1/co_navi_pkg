@@ -2,7 +2,7 @@
 import rospy
 import numpy as np
 from nav_msgs.msg import Odometry
-from sensor_msgs.msg import Imu, NavSatFix
+from sensor_msgs.msg import Imu, NavSatFix, MagneticField
 from geometry_msgs.msg import TwistStamped, Vector3, Quaternion
 from utils import quat_mult, quat_to_ang_vel, GRAVITY_Z
 import tf.transformations as tf_trans
@@ -30,6 +30,12 @@ gps_var = GPS_NOISE_STD**2
 
 OUTPUT_POS_STD = 0.05
 OUTPUT_VEL_STD = 0.02
+
+# 磁力计参数 (中国地区典型值)
+MAG_FIELD_STRENGTH = 0.00005  # 地磁场强度 Tesla (50 μT)
+MAG_DECLINATION = 0.0  # 磁偏角 (弧度)
+MAG_INCLINATION = np.radians(55.0)  # 磁倾角 (中国地区约55度)
+MAG_NOISE_STD = 0.000001  # 磁力计噪声 (1 μT)
 
 def generate_zero_mean_integral_noise(length, amplitude):
     """
@@ -78,6 +84,22 @@ class PublisherImuGps:
         self.prev_ang_vel = np.zeros(3)
         self.last_t = None
 
+        self.acc_bias = np.zeros(3)
+        self.gyro_bias = np.zeros(3)
+        self.gps_bias = np.zeros(3)
+        self.mag_bias = np.zeros(3)  # 磁力计硬铁偏置
+
+        self.acc_tau = 300.0   # 加速度偏置时间常数 (s)
+        self.gyro_tau = 500.0  # 陀螺偏置时间常数
+        self.gps_tau = 200.0   # GPS 漂移时间常数
+        self.mag_tau = 600.0   # 磁力计偏置时间常数 (s)
+
+        self.acc_rw = 0.002    # 加速度随机游走 (m/s^2/√Hz)
+        self.gyro_rw = 0.0002  # 角速度随机游走
+        self.gps_rw = 0.05     # GPS 随机游走 (m)
+        self.mag_rw = 0.000002 # 磁力计随机游走 (Tesla)
+
+
         if self.mode == "low":
             self.lin_acc_noise_std = 0.05
             self.lin_acc_noise_std_hp = 0.005
@@ -114,6 +136,8 @@ class PublisherImuGps:
         
         self.pub_gps = rospy.Publisher(f"/drone_{self.drone_id}/gps", NavSatFix, queue_size=10)
         self.pub_gps_vel = rospy.Publisher(f"/drone_{self.drone_id}/gps_vel", TwistStamped, queue_size=10)
+        
+        self.pub_mag = rospy.Publisher(f"/drone_{self.drone_id}/mag", MagneticField, queue_size=10)
 
         self.pub_noisy_gt = rospy.Publisher(f"/drone_{self.drone_id}_visual_slam/odom_n", Odometry, queue_size=10)
         
@@ -122,9 +146,25 @@ class PublisherImuGps:
 
         rospy.loginfo("[imu_publisher_with_gps] Node started.")
         rospy.spin()
+       
+    
+    def update_bias(self, dt):
+        """更新随机游走偏置"""
+        self.acc_bias += -(self.acc_bias / self.acc_tau) * dt + np.sqrt(2 * dt / self.acc_tau) * self.acc_rw * np.random.randn(3)
+        self.gyro_bias += -(self.gyro_bias / self.gyro_tau) * dt + np.sqrt(2 * dt / self.gyro_tau) * self.gyro_rw * np.random.randn(3)
+        self.gps_bias += -(self.gps_bias / self.gps_tau) * dt + np.sqrt(2 * dt / self.gps_tau) * self.gps_rw * np.random.randn(3)
+        self.mag_bias += -(self.mag_bias / self.mag_tau) * dt + np.sqrt(2 * dt / self.mag_tau) * self.mag_rw * np.random.randn(3)
+   
         
     def imu_publisher(self, msg, lin_acc, ang_acc, acc_noise_std, ang_noise_std, quat, publisher_imu):     
         
+        dt = 0.01
+        
+        self.update_bias(dt)
+        
+        lin_acc_noisy = lin_acc + self.acc_bias + np.random.normal(0, acc_noise_std, 3)
+        ang_acc_noisy = ang_acc + self.gyro_bias + np.random.normal(0, ang_noise_std, 3)
+
         lin_acc_noisy = lin_acc + np.random.normal(0, acc_noise_std, 3)
         # --- 角加速度 ---
         # ang_acc_noisy = ang_acc + get_noise_sample(ang_acc_noise_buffer, ang_acc_noise_std, noise_buffer_size)
@@ -176,6 +216,48 @@ class PublisherImuGps:
         vel_msg.twist.linear.y = noisy_vel[1]
         vel_msg.twist.linear.z = noisy_vel[2]
         publisher_vel.publish(vel_msg)
+    
+    def mag_publisher(self, msg, quat):
+        """
+        发布磁力计数据
+        将地磁场从ENU坐标系转换到机体坐标系，并添加噪声
+        """
+        # ENU坐标系下的地磁场向量
+        # 北（x）、东（y）、上（z）
+        mag_north = MAG_FIELD_STRENGTH * np.cos(MAG_INCLINATION) * np.cos(MAG_DECLINATION)
+        mag_east = MAG_FIELD_STRENGTH * np.cos(MAG_INCLINATION) * np.sin(MAG_DECLINATION)
+        mag_down = -MAG_FIELD_STRENGTH * np.sin(MAG_INCLINATION)  # NED中向下为正，ENU中向上为正
+        
+        mag_enu = np.array([mag_north, mag_east, mag_down])
+        
+        # 将四元数转换为旋转矩阵（从机体坐标系到ENU）
+        # quat格式为 [w, x, y, z]
+        rotation_matrix = tf_trans.quaternion_matrix(quat)[:3, :3]
+        
+        # 转换磁场到机体坐标系（需要用旋转矩阵的逆/转置）
+        mag_body = rotation_matrix.T @ mag_enu
+        
+        # 添加硬铁偏置（恒定偏移）
+        mag_body += self.mag_bias
+        
+        # 添加白噪声
+        mag_noisy = mag_body + np.random.normal(0, MAG_NOISE_STD, 3)
+        
+        # 构造 MagneticField 消息
+        mag_msg = MagneticField()
+        mag_msg.header.stamp = msg.header.stamp
+        mag_msg.header.frame_id = "base_link"
+        mag_msg.magnetic_field.x = mag_noisy[0]
+        mag_msg.magnetic_field.y = mag_noisy[1]
+        mag_msg.magnetic_field.z = mag_noisy[2]
+        
+        # 设置协方差矩阵
+        mag_var = MAG_NOISE_STD**2
+        mag_msg.magnetic_field_covariance = [mag_var, 0, 0,
+                                              0, mag_var, 0,
+                                              0, 0, mag_var]
+        
+        self.pub_mag.publish(mag_msg)
         
     def odom_callback(self, msg):
         # print(self.alt0, self.lat0, self.lon0)
@@ -205,6 +287,9 @@ class PublisherImuGps:
 
                 self.vel_publisher(msg, vel, self.lin_vel_noise_std, self.pub_vel)
                 self.vel_publisher(msg, vel, self.lin_vel_noise_std_hp, self.pub_vel_hp)
+                
+                # 发布磁力计数据
+                self.mag_publisher(msg, quat)
 
                 self.prev_vel = vel
                 self.prev_ang_vel = ang_vel
@@ -240,6 +325,10 @@ class PublisherImuGps:
         x_e = odom.pose.pose.position.x + self.init_x
         y_n = odom.pose.pose.position.y + self.init_y
         z_u = odom.pose.pose.position.z
+
+        x_e += self.gps_bias[0]
+        y_n += self.gps_bias[1]
+        z_u += self.gps_bias[2]
 
         # ENU -> 经纬度转换
         lon, lat = self.trans_enu2lla.transform(x_e, y_n)
