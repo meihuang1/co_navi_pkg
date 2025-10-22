@@ -1,0 +1,75 @@
+<launch>    
+    <!-- 定义参数，从配置文件读取 -->
+    <arg name="map_size_x"/>
+    <arg name="map_size_y"/>
+    <arg name="map_size_z"/>
+
+    <arg name="drone_id"/>
+    <arg name="target_x"/>
+    <arg name="target_y"/>
+    <arg name="target_z"/>
+    <arg name="init_x"/>
+    <arg name="init_y"/>
+    <arg name="init_z"/>
+    <arg name="run_mode"/>
+
+    <arg name="odom_topic" value="visual_slam/odom"/>
+    
+    <arg name="origin_lat" value="30.0"/>
+    <arg name="origin_lon" value="120.0"/>
+    <arg name="origin_alt" value="0.0"/>
+
+    <!-- drone x generator -->
+    <!-- planner run in sim --> 
+    <include file="$(find co_navi_pkg)/launch/run_files/low_env/low_run_file_car/run_in_sim.launch">
+        <arg name="drone_id"    value="$(arg drone_id)"/>
+        <arg name="init_x"      value="$(arg init_x)"/>
+        <arg name="init_y"      value="$(arg init_y)"/>
+        <arg name="init_z"      value="$(arg init_z)"/>
+        <arg name="target_x"    value="$(arg target_x)"/>
+        <arg name="target_y"    value="$(arg target_y)"/>
+        <arg name="target_z"    value="$(arg target_z)"/>
+
+        <arg name="map_size_x"  value="$(arg map_size_x)"/>
+        <arg name="map_size_y"  value="$(arg map_size_y)"/>
+        <arg name="map_size_z"  value="$(arg map_size_z)"/>
+        <arg name="odom_topic"  value="$(arg odom_topic)"/>
+    </include>
+
+    <!-- gps imu message generator -->
+    <include file="$(find co_navi_pkg)/launch/methods/odom_2_gps_imu.launch">
+        <arg name="drone_id"    value="$(arg drone_id)"/>
+        <arg name="init_x"      value="$(arg init_x)"/>
+        <arg name="init_y"      value="$(arg init_y)"/>
+        <arg name="init_z"      value="$(arg init_z)"/>
+    
+        <arg name="origin_lat"  value="$(arg origin_lat)"/>
+        <arg name="origin_lon"  value="$(arg origin_lon)"/>
+        <arg name="origin_alt"  value="$(arg origin_alt)"/>
+        <arg name="mode" value="$(arg run_mode)"/>
+      </include>
+
+    <!-- FUSION NODE IMU Vision-->
+    <include file="$(find co_navi_pkg)/launch/methods/Fusions/fusion_IV.launch">
+      <arg name="drone_id"    value="$(arg drone_id)"/>
+      <arg name="init_x"      value="$(arg init_x)"/>
+      <arg name="init_y"      value="$(arg init_y)"/>
+      <arg name="init_z"      value="$(arg init_z)"/>
+      <arg name="run_mode"    value="$(arg run_mode)"/>
+
+      <arg name="skip_icp" value="true" />
+      <arg name="using_high_precision" value="false" />
+    </include>
+    
+    <!-- <node pkg="co_navi_pkg" type="error_analysis.py" name="error_analysis_$(arg drone_id)">
+      <param name="drone_id" value="$(arg drone_id)"/>
+      <param name="mode" value="$(arg run_mode)"/>
+    </node> -->
+
+    <!-- 速度记录节点 - 实时记录车的速度信息 -->
+    <node pkg="co_navi_pkg" type="multi_agent_velocity_writer.py" name="velocity_writer_$(arg drone_id)" output="screen">
+      <param name="drone_id" value="$(arg drone_id)"/>
+      <param name="agent_type" value="car"/>
+    </node>
+    
+</launch>

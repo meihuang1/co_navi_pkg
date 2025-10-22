@@ -24,8 +24,8 @@ plot_script = "/home/adminn/ros_ws/Fast_Lab/ego-planner-swarm/src/co_navi_pkg/sc
 # 路径映射
 launch_paths = {
     "低速": {
-        "基于低成本惯性器件的视觉/INS的导航算法": "F_low_imu_vision.launch",
-        "基于低成本惯性器件的GNSS/INS的导航算法": "F_low_imu_gps.launch",
+        "基于低成本惯性器件的视觉/INS的导航算法": "low_gps_imu.launch",
+        "基于低成本惯性器件的GNSS/INS的导航算法": "low_imu_gps.launch",
         "基于视觉/INS/地磁等多传感器融合方法的仿生导航算法": "F_low_imu_vision_high_precision.launch",
         "基于相对测量信息的协同导航算法": "F_low_cooperative_navi.launch",
         "空地异构协同定位算法": "F_low_cooperative_navi_hetero.launch"
@@ -71,11 +71,74 @@ def current_speed():
         speed = 0.0
     return jsonify({"speed": round(speed, 3)})
 
+@app.route("/multi_agent_speeds")
+def multi_agent_speeds():
+    """获取多智能体速度信息"""
+    data_dir = "/home/adminn/ros_ws/Fast_Lab/ego-planner-swarm/src/co_navi_pkg/control_ui/data"
+    agents_data = []
+    
+    # 检查drone_0和drone_1的速度文件
+    for drone_id in [0, 1]:
+        speed_file_path = os.path.join(data_dir, f"drone_{drone_id}_speed.txt")
+        type_file_path = os.path.join(data_dir, f"drone_{drone_id}_type.txt")
+        gps_file_path = os.path.join(data_dir, f"drone_{drone_id}_gps.txt")
+        imu_file_path = os.path.join(data_dir, f"drone_{drone_id}_imu.txt")
+        
+        # 读取速度
+        speed = 0.0
+        if os.path.exists(speed_file_path):
+            try:
+                with open(speed_file_path, "r") as f:
+                    speed = float(f.read().strip())
+            except:
+                speed = 0.0
+        
+        # 读取智能体类型
+        agent_type = "unknown"
+        if os.path.exists(type_file_path):
+            try:
+                with open(type_file_path, "r") as f:
+                    agent_type = f.read().strip()
+            except:
+                agent_type = "unknown"
+        
+        # 读取GPS数据
+        gps_data = "GPS数据不可用"
+        if os.path.exists(gps_file_path):
+            try:
+                with open(gps_file_path, "r") as f:
+                    gps_data = f.read().strip()
+            except:
+                pass
+        
+        # 读取IMU数据
+        imu_data = "IMU数据不可用"
+        if os.path.exists(imu_file_path):
+            try:
+                with open(imu_file_path, "r") as f:
+                    imu_data = f.read().strip()
+            except:
+                pass
+        
+        # 构建智能体数据
+        agent_name = "无人机" if agent_type == "drone" else "车辆" if agent_type == "car" else "智能体"
+        agents_data.append({
+            "id": drone_id,
+            "type": agent_type,
+            "name": f"{agent_name} {drone_id}",
+            "speed": round(speed, 3),
+            "gps": gps_data,
+            "imu": imu_data
+        })
+    
+    return jsonify({"agents": agents_data})
+
 @app.route("/current_gps")
 def current_gps():
     # 检查当前选择的算法
     current_algo = request.args.get('algo', '')
-    if 'GNSS/INS' not in current_algo:
+    # GNSS/INS 以外隐藏；另外“基于低成本惯性器件的视觉/INS的导航算法”也隐藏
+    if 'GNSS/INS' not in current_algo or current_algo == '基于低成本惯性器件的视觉/INS的导航算法':
         return jsonify({"gps": "GPS数据不可用", "show": False})
     
     if os.path.exists(gps_file):
@@ -92,8 +155,9 @@ def current_gps():
 def current_imu():
     # 检查当前选择的算法
     current_algo = request.args.get('algo', '')
-    # 协同导航算法不显示IMU数据
-    if '协同导航' in current_algo or '空地异构' in current_algo:
+    # 某些算法不显示IMU数据：协同导航、空地异构、以及“基于低成本惯性器件的视觉/INS的导航算法”
+    if ('协同导航' in current_algo or '空地异构' in current_algo or
+        current_algo == '基于低成本惯性器件的视觉/INS的导航算法'):
         return jsonify({"imu": "IMU数据不可用", "show": False})
     
     if os.path.exists(imu_file):

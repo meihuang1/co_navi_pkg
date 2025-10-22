@@ -27,7 +27,46 @@
   <button onclick="stopExp()">停止</button>
   <button onclick="analyze()">分析</button>
 
-  <h3>实时速度: <span id="current_speed">0.00</span> m/s</h3>
+  <h3>实时速度监控</h3>
+  
+  <!-- 多智能体速度显示区域 -->
+  <div id="multi_agent_speeds_container" style="display: flex; gap: 20px; margin: 20px 0; flex-wrap: wrap;">
+    <div style="border: 2px solid #FF5722; padding: 15px; border-radius: 8px; background-color: #f9f9f9; min-width: 250px;">
+      <h4 style="margin-top: 0; color: #FF5722;">✈️ 无人机 (Drone 0)</h4>
+      <p style="font-size: 24px; font-weight: bold; margin: 10px 0;">
+        <span id="drone_0_speed">0.000</span> m/s
+      </p>
+      <div style="font-size: 11px; color: #666;">
+        <details>
+          <summary style="cursor: pointer; user-select: none;">详细数据</summary>
+          <div style="margin-top: 10px;">
+            <strong>GPS:</strong><br>
+            <pre id="drone_0_gps" style="margin: 5px 0; font-size: 10px;">GPS数据不可用</pre>
+            <strong>IMU:</strong><br>
+            <pre id="drone_0_imu" style="margin: 5px 0; font-size: 10px;">IMU数据不可用</pre>
+          </div>
+        </details>
+      </div>
+    </div>
+    
+    <div style="border: 2px solid #3F51B5; padding: 15px; border-radius: 8px; background-color: #f9f9f9; min-width: 250px;">
+      <h4 style="margin-top: 0; color: #3F51B5;">🚗 车辆 (Car 1)</h4>
+      <p style="font-size: 24px; font-weight: bold; margin: 10px 0;">
+        <span id="drone_1_speed">0.000</span> m/s
+      </p>
+      <div style="font-size: 11px; color: #666;">
+        <details>
+          <summary style="cursor: pointer; user-select: none;">详细数据</summary>
+          <div style="margin-top: 10px;">
+            <strong>GPS:</strong><br>
+            <pre id="drone_1_gps" style="margin: 5px 0; font-size: 10px;">GPS数据不可用</pre>
+            <strong>IMU:</strong><br>
+            <pre id="drone_1_imu" style="margin: 5px 0; font-size: 10px;">IMU数据不可用</pre>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
 
   <div id="sensor_data_container" style="display: flex; gap: 20px; margin: 20px 0; flex-wrap: wrap;">
     <div id="gps_box" style="border: 2px solid #4CAF50; padding: 15px; border-radius: 8px; background-color: #f9f9f9; min-width: 300px; display: none;">
@@ -117,12 +156,38 @@ function analyze() {
   });
 }
 
-// 从文件实时刷新速度
+// 从文件实时刷新多智能体速度
+function refreshMultiAgentSpeeds() {
+  fetch("/multi_agent_speeds")
+    .then(r => r.json())
+    .then(data => {
+      data.agents.forEach(agent => {
+        const speedElement = document.getElementById(`drone_${agent.id}_speed`);
+        const gpsElement = document.getElementById(`drone_${agent.id}_gps`);
+        const imuElement = document.getElementById(`drone_${agent.id}_imu`);
+        
+        if (speedElement) {
+          speedElement.innerText = agent.speed.toFixed(3);
+        }
+        if (gpsElement) {
+          gpsElement.innerText = agent.gps;
+        }
+        if (imuElement) {
+          imuElement.innerText = agent.imu;
+        }
+      });
+    })
+    .catch(err => {
+      console.error("Failed to fetch multi-agent speeds:", err);
+    });
+}
+
+// 从文件实时刷新速度 (保留兼容性)
 function refreshSpeed() {
   fetch("/current_speed")
     .then(r => r.json())
     .then(data => {
-      document.getElementById("current_speed").innerText = data.speed.toFixed(3);
+      // 保留原有功能，但主要使用多智能体速度
     });
 }
 
@@ -191,6 +256,7 @@ function refreshDistances() {
 }
 
 // 启动定时刷新
+setInterval(refreshMultiAgentSpeeds, 200);  // 多智能体速度刷新
 setInterval(refreshSpeed, 200);
 setInterval(refreshGPS, 500);
 setInterval(refreshIMU, 200);

@@ -1,0 +1,3 @@
+<launch>
+  <node name="rviz" pkg="rviz" type="rviz" args="-d $(find co_navi_pkg)/launch/run_files/low_env/default.rviz" required="true" />
+</launch>

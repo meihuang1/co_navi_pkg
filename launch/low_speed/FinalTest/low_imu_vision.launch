@@ -1,0 +1,65 @@
+<launch>
+
+    <arg name="total_drones" value="5"/>
+    <arg name="mode" value="3d"/> 
+
+    <arg name="map_size_x" value="42.0"/>
+    <arg name="map_size_y" value="30.0"/>
+    <arg name="map_size_z" value="5.0"/>
+    
+    <arg name="odom_topic" value="visual_slam/odom"/>
+    
+    <arg name="origin_lat" value="30.0"/>
+    <arg name="origin_lon" value="120.0"/>
+    <arg name="origin_alt" value="0.0"/>
+
+    <arg name="drone_id"    value="0"/>
+    <arg name="init_x"      value="-20.0"/>
+    <arg name="init_y"      value="0.0"/>
+    <arg name="init_z"      value="1.2"/>
+    <arg name="target_x"    value="20.0"/>
+    <arg name="target_y"    value="0.0"/>
+    <arg name="target_z"    value="1.0"/>
+
+    <arg name="run_mode"    value="low"/>
+    <!-- Launch Rviz node -->
+
+    <include file="$(find co_navi_pkg)/launch/run_files/low_env/rviz.launch"/>
+    
+    <include file="$(find co_navi_pkg)/launch/Maps/low_map_generator.launch">
+        <arg name="map_size_x" value="$(arg map_size_x)"/>
+        <arg name="map_size_y" value="$(arg map_size_y)"/>
+        <arg name="map_size_z" value="$(arg map_size_z)"/>
+    </include>
+
+    <!-- drone 0 generator -->
+    <include file="$(find co_navi_pkg)/launch/Model/ego_imu_vision_drone.launch">
+        <arg name="drone_id"    value="0"/>
+        <arg name="init_x"      value="-20.0"/>
+        <arg name="init_y"      value="1.0"/>
+        <arg name="init_z"      value="1.2"/>
+        <arg name="target_x"    value="20.0"/>
+        <arg name="target_y"    value="1.0"/>
+        <arg name="target_z"    value="5"/>
+        <arg name="map_size_x"  value="$(arg map_size_x)"/>
+        <arg name="map_size_y"  value="$(arg map_size_y)"/>
+        <arg name="map_size_z"  value="$(arg map_size_z)"/>
+        <arg name="run_mode"    value="$(arg run_mode)"/>
+    </include>
+
+    <!-- drone 1 generator CAAAAAR -->
+    <include file="$(find co_navi_pkg)/launch/Model/ego_imu_vision_car.launch">
+        <arg name="drone_id"    value="1"/>
+        <arg name="init_x"      value="-20.0"/>
+        <arg name="init_y"      value="-1.0"/>
+        <arg name="init_z"      value="0.1"/>
+        <arg name="target_x"    value="20.0"/>
+        <arg name="target_y"    value="-1.0"/>
+        <arg name="target_z"    value="0.1"/>
+        <arg name="map_size_x"  value="$(arg map_size_x)"/>
+        <arg name="map_size_y"  value="$(arg map_size_y)"/>
+        <arg name="map_size_z"  value="$(arg map_size_z)"/>
+        <arg name="run_mode"    value="$(arg run_mode)"/>
+    </include>
+
+</launch>
