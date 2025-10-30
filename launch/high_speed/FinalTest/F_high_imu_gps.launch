@@ -9,13 +9,13 @@
     <arg name="origin_lon" value="120.0"/>
     <arg name="origin_alt" value="0.0"/>
 
-    <arg name="drone_id"    value="0"/>
-    <arg name="init_x"      value="-300.0"/>
-    <arg name="init_y"      value="0.0"/>
-    <arg name="init_z"      value="5.0"/>
+    <!-- <arg name="drone_id"    value="0"/> -->
+    <arg name="drone_init_x"      value="-300.0"/>
+    <arg name="drone_init_y"      value="0.0"/>
+    <arg name="drone_init_z"      value="5.0"/>
 
-    <arg name="x_target"    value="300.0"/>
-    <arg name="y_target"    value="0.0"/>
+    <arg name="drone_x_target"    value="300.0"/>
+    <arg name="drone_y_target"    value="0.0"/>
     
     <arg name="a_max"       value="10.0"/>
     <arg name="v_final"     value="30.0"/>
@@ -24,17 +24,17 @@
     <!-- Launch Rviz node -->
     <include file="$(find co_navi_pkg)/launch/high_speed/run_files/rviz_no_depth.launch"/>
     
-    <include file="$(find co_navi_pkg)/launch/high_speed/map_drones_generator.launch">
+    <include file="$(find co_navi_pkg)/launch/high_speed/map_drones_generator_1.launch">
         <arg name="map_size_x" value="$(arg map_size_x)"/>
         <arg name="map_size_y" value="$(arg map_size_y)"/>
         <arg name="map_size_z" value="$(arg map_size_z)"/>
     </include>
 
     <include file="$(find co_navi_pkg)/launch/high_speed/run_files/run_in_sim.launch">
-        <arg name="drone_id"    value="$(arg drone_id)"/>
-        <arg name="init_x"      value="$(arg init_x)"/>
-        <arg name="init_y"      value="$(arg init_y)"/>
-        <arg name="init_z"      value="$(arg init_z)"/>
+        <arg name="drone_id"    value="0"/>
+        <arg name="init_x"      value="$(arg drone_init_x)"/>
+        <arg name="init_y"      value="$(arg drone_init_y)"/>
+        <arg name="init_z"      value="$(arg drone_init_z)"/>
 
         <arg name="map_size_x"  value="$(arg map_size_x)"/>
         <arg name="map_size_y"  value="$(arg map_size_y)"/>
@@ -44,12 +44,12 @@
 
     <!-- straight line traj generator -->
     <include file="$(find co_navi_pkg)/launch/high_speed/line_traj_generator.launch">
-      <arg name="drone_id"    value="$(arg drone_id)"/>
-      <arg name="init_x"      value="$(arg init_x)"/>
-      <arg name="init_y"      value="$(arg init_y)"/>
-      <arg name="init_z"      value="$(arg init_z)"/>
-      <arg name="x_target"    value="$(arg x_target)"/>
-      <arg name="y_target"    value="$(arg y_target)"/>   
+      <arg name="drone_id"    value="0"/>
+      <arg name="init_x"      value="$(arg drone_init_x)"/>
+      <arg name="init_y"      value="$(arg drone_init_y)"/>
+      <arg name="init_z"      value="$(arg drone_init_z)"/>
+      <arg name="x_target"    value="$(arg drone_x_target)"/>
+      <arg name="y_target"    value="$(arg drone_y_target)"/>   
 
       <arg name="a_max"       value="$(arg a_max)"/>
       <arg name="v_final"     value="$(arg v_final)"/>
@@ -57,10 +57,10 @@
 
     <!-- gps imu message generator -->
     <include file="$(find co_navi_pkg)/launch/methods/odom_2_gps_imu.launch">
-        <arg name="drone_id"    value="$(arg drone_id)"/>
-        <arg name="init_x"      value="$(arg init_x)"/>
-        <arg name="init_y"      value="$(arg init_y)"/>
-        <arg name="init_z"      value="$(arg init_z)"/>
+        <arg name="drone_id"    value="0"/>
+        <arg name="init_x"      value="$(arg drone_init_x)"/>
+        <arg name="init_y"      value="$(arg drone_init_y)"/>
+        <arg name="init_z"      value="$(arg drone_init_z)"/>
     
         <arg name="origin_lat"  value="$(arg origin_lat)"/>
         <arg name="origin_lon"  value="$(arg origin_lon)"/>
@@ -69,23 +69,90 @@
       </include>
 
       <include file="$(find co_navi_pkg)/launch/methods/Fusions/fusion_IG.launch">
-        <arg name="drone_id"    value="$(arg drone_id)"/>
-        <arg name="init_x"      value="$(arg init_x)"/>
-        <arg name="init_y"      value="$(arg init_y)"/>
-        <arg name="init_z"      value="$(arg init_z)"/>
+        <arg name="drone_id"    value="0"/>
+        <arg name="init_x"      value="$(arg drone_init_x)"/>
+        <arg name="init_y"      value="$(arg drone_init_y)"/>
+        <arg name="init_z"      value="$(arg drone_init_z)"/>
         <arg name="origin_lat"  value="$(arg origin_lat)"/>
         <arg name="origin_lon"  value="$(arg origin_lon)"/>
         <arg name="origin_alt"  value="$(arg origin_alt)"/>
         <arg name="run_mode"    value="$(arg run_mode)"/>
       </include>
 
-      <node pkg="co_navi_pkg" type="error_analysis.py" name="error_analysis_$(arg drone_id)">
-        <param name="drone_id" value="$(arg drone_id)"/>
-        <param name="mode" value="high"/>
+
+      <arg name="car_init_x"      value="-300.0"/>
+      <arg name="car_init_y"      value="0.0"/>
+      <arg name="car_init_z"      value="0.1"/>
+  
+      <arg name="car_x_target"    value="300.0"/>
+      <arg name="car_y_target"    value="0.0"/>
+      
+
+      <!-- drone 1 generator -->
+      <include file="$(find co_navi_pkg)/launch/mid_speed/run_file_car/run_in_sim.launch">
+        <arg name="drone_id"    value="1"/>
+        <arg name="init_x"      value="$(arg car_init_x)"/>
+        <arg name="init_y"      value="$(arg car_init_y)"/>
+        <arg name="init_z"      value="$(arg car_init_z)"/>
+
+        <arg name="map_size_x"  value="$(arg map_size_x)"/>
+        <arg name="map_size_y"  value="$(arg map_size_y)"/>
+        <arg name="map_size_z"  value="$(arg map_size_z)"/>
+        <arg name="odom_topic"  value="$(arg odom_topic)"/>
+    </include>
+
+    <!-- straight line traj generator -->
+    <include file="$(find co_navi_pkg)/launch/high_speed/line_traj_generator.launch">
+      <arg name="drone_id"    value="1"/>
+      <arg name="init_x"      value="$(arg car_init_x)"/>
+      <arg name="init_y"      value="$(arg car_init_y)"/>
+      <arg name="init_z"      value="$(arg car_init_z)"/>
+
+      <arg name="x_target"    value="$(arg car_x_target)"/>
+      <arg name="y_target"    value="$(arg car_y_target)"/>
+
+      <arg name="a_max"       value="$(arg a_max)"/>
+      <arg name="v_final"     value="$(arg v_final)"/>
+    </include>
+
+    <!-- gps imu message generator -->
+    <include file="$(find co_navi_pkg)/launch/methods/odom_2_gps_imu.launch">
+        <arg name="drone_id"    value="1"/>
+        <arg name="init_x"      value="$(arg car_init_x)"/>
+        <arg name="init_y"      value="$(arg car_init_y)"/>
+        <arg name="init_z"      value="$(arg car_init_z)"/>
+    
+        <arg name="origin_lat"  value="$(arg origin_lat)"/>
+        <arg name="origin_lon"  value="$(arg origin_lon)"/>
+        <arg name="origin_alt"  value="$(arg origin_alt)"/>
+        <arg name="mode" value="$(arg run_mode)"/>
+      </include>
+
+      <include file="$(find co_navi_pkg)/launch/methods/Fusions/fusion_IG.launch">
+        <arg name="drone_id"    value="1"/>
+        <arg name="init_x"      value="$(arg car_init_x)"/>
+        <arg name="init_y"      value="$(arg car_init_y)"/>
+        <arg name="init_z"      value="$(arg car_init_z)"/>
+        <arg name="origin_lat"  value="$(arg origin_lat)"/>
+        <arg name="origin_lon"  value="$(arg origin_lon)"/>
+        <arg name="origin_alt"  value="$(arg origin_alt)"/>
+        <arg name="run_mode"    value="$(arg run_mode)"/>
+      </include>
+
+       <node pkg="co_navi_pkg" type="error_analysis.py" name="error_analysis_0">
+        <param name="drone_id" value="0"/>
+        <param name="mode" value="$(arg run_mode)"/>
       </node>
 
-      <include file="$(find co_navi_pkg)/launch/methods/logs_error_analysis.launch">
-          <arg name="run_mode"    value="$(arg run_mode)"/>
-          <arg name="fusion_mode" value="imu_gps"/>
-      </include>
+      <node pkg="co_navi_pkg" type="error_analysis.py" name="error_analysis_1">
+        <param name="drone_id" value="1"/>
+        <param name="mode" value="$(arg run_mode)"/>
+      </node>
+
+    <include file="$(find co_navi_pkg)/launch/methods/logs_error_analysis_with_car.launch">
+      <arg name="run_mode" value="$(arg run_mode)"/>
+      <arg name="fusion_mode" value="imu_gps"/>
+    </include>
+
+
   </launch>

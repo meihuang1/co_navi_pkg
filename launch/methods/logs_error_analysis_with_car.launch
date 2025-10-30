@@ -1,0 +1,24 @@
+<launch>
+    <arg name="run_mode"/>
+    <arg name="fusion_mode"/>
+
+    <node pkg="co_navi_pkg" type="logs_save_with_car.py" name="log_save_0">
+        <param name="drone_id" value="0" />
+        <param name="run_mode" value="$(arg run_mode)" />
+        <param name="fusion_mode" value="$(arg fusion_mode)" />
+    </node>
+
+    <node pkg="co_navi_pkg" type="logs_save_with_car.py" name="log_save_1">
+        <param name="drone_id" value="1" />
+        <param name="run_mode" value="$(arg run_mode)" />
+        <param name="fusion_mode" value="$(arg fusion_mode)" />
+    </node>
+
+    <node pkg="co_navi_pkg" type ="velocity_writer_with_car.py" name="velocity_writer_0">
+        <param name="drone_id" value="0" />
+    </node>
+    
+    <node pkg="co_navi_pkg" type ="velocity_writer_with_car.py" name="velocity_writer_1">
+        <param name="drone_id" value="1" />
+    </node>
+</launch>
